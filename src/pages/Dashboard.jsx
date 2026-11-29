@@ -34,7 +34,7 @@ export default function Dashboard() {
       <A className="d-k a" to="/members?st=active"><span className="ki"><Ic n="check" /></span><b>{c.a}</b><span>Active</span><em>{Math.round(pa)}%</em></A>
       <A className="d-k d" to="/due?st=due"><span className="ki"><Ic n="clock" /></span><b>{c.d}</b><span>Due soon</span><em>{Math.round(pd)}%</em></A>
       <A className="d-k x" to="/due?st=expired"><span className="ki"><Ic n="alert" /></span><b>{c.x}</b><span>Expired</span><em>{Math.round(px)}%</em></A></div>
-    <div className="d-qa"><A to="/add-member"><span><Ic n="userplus" /></span>Add member</A><A to="/due"><span><Ic n="refresh" /></span>Renewals</A><A to="/payments"><span><Ic n="wallet" /></span>Payments</A><A to="/shifts"><span><Ic n="sun" /></span>Shifts</A></div>
+    <div className="d-qa"><A to="/add-member"><span><Ic n="userplus" /></span>Add member</A><A to="/due"><span><Ic n="refresh" /></span>Renewals</A><A to="/payments"><span><Ic n="receipt" /></span>Payments</A><A to="/shifts"><span><Ic n="sun" /></span>Shifts</A></div>
     <div className="d-grid">
       <div><div className="sh2"><span>Needs attention</span><A to="/due">See all</A></div>
         <div className="c d-c">{at.map(m => <div className="rw d-at" key={m.id}><Photo m={m} cls={m.status} /><div className="mn"><b>{m.client_name}</b><span className="mu">{m.phone} · {fmtD(m.plan_expiry_date)}</span></div><span className={`b ${m.status === 'expired' ? 'expired' : 'due'} d-b`}>{lefttxt(m.days, m.plan_expiry_date)}</span>

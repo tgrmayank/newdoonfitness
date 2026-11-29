@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Ic, A, Field, useTheme, toggleDark, toggleLiquid } from '../ui.jsx';
 import { useS, toast, isOwner, saveSettings, toggleSetting, changePassword, installApp, syncNow, signOut } from '../lib/store.js';
 import { initial } from '../lib/util.js';
+import { supported, perm, requestPerm, notify, prefOn, setPrefOn, isIOS, isStandalone } from '../lib/notify.js';
 import { logout } from '../components/Layout.jsx';
 
 export function Password() {
@@ -10,12 +11,12 @@ export function Password() {
   let sc = Object.values(r).filter(Boolean).length; if (n.length >= 12 && sc >= 3) sc = Math.min(4, sc + (sc < 4 ? 1 : 0)); if (!r.len) sc = Math.min(sc, 1);
   const same = c && c === n, diff = !o || n !== o, L = ['Weak', 'Fair', 'Good', 'Strong'], lv = Math.max(1, sc);
   const submit = async e => { e.preventDefault(); setBusy(true); try { await changePassword(o, n); toast('Password changed.'); setO(''); setN(''); setC(''); } catch (x) { toast(x.message, 'err'); } setBusy(false); };
-  const pw = (id, label, val, set, ac) => <label>{label}<span className="pw"><input type={sh[id] ? 'text' : 'password'} value={val} onChange={e => set(e.target.value)} required autoComplete={ac} /><button type="button" onClick={() => setSh({ ...sh, [id]: !sh[id] })}>{sh[id] ? 'Hide' : 'Show'}</button></span></label>;
+  const pw = (id, label, val, set, ac) => <label>{label}<span className="pw"><input type={sh[id] ? 'text' : 'password'} value={val} onChange={e => set(e.target.value)} required autoComplete={ac} /><button type="button" aria-label={sh[id] ? 'Hide password' : 'Show password'} onClick={() => setSh({ ...sh, [id]: !sh[id] })}><Ic n={sh[id] ? 'eyeoff' : 'eye'} /></button></span></label>;
   return <div className="pwp"><div className="c pwh"><div className="pwi"><Ic n="lock" /></div><div className="mn"><b>Keep your account secure</b><span className="mu">Signed in as {s.profile.full_name || s.profile.username} · {s.profile.role}</span></div></div>
     <form className="c sv pwf" onSubmit={submit} autoComplete="off"><h3>Change password</h3><div className="pwg">
       {pw('o', 'Current password', o, setO, 'current-password')}{pw('n', 'New password', n, setN, 'new-password')}
       <div className="pwm" aria-live="polite"><div className={'pbar' + (n ? ' s' + lv : '')}><i /><i /><i /><i /></div><span className={n ? 's' + lv : ''}>{n ? L[lv - 1] + ' password' : 'Enter a new password'}</span></div>
-      <ul className="pwr">{[['len', 'At least 8 characters'], ['case', 'Upper and lower case letters'], ['num', 'At least one number'], ['sym', 'One symbol (! @ # $ %)']].map(([k, t]) => <li key={k} className={r[k] ? 'ok' : ''}>{t}</li>)}</ul>
+      <ul className="pwr">{[['len', 'At least 8 characters'], ['case', 'Upper and lower case letters'], ['num', 'At least one number'], ['sym', 'One symbol (! @ # $ %)']].map(([k, t]) => <li key={k} className={r[k] ? 'ok' : ''}><Ic n={r[k] ? 'check-c' : 'info'} />{t}</li>)}</ul>
       {pw('c', 'Confirm new password', c, setC, 'new-password')}
       <div className={'pmt' + (c ? (same ? ' ok' : ' no') : '')} aria-live="polite">{c ? (same ? (n === o ? 'New password must be different from the current one' : 'Passwords match') : 'Passwords do not match yet') : ''}</div></div>
       <div className="fa"><button className="btn" disabled={busy || !(o && r.len && same && diff)}><Ic n="lock" />Update password</button></div></form>
@@ -25,26 +26,43 @@ export function Password() {
 const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 export function Settings() {
   const s = useS(), th = useTheme(), own = isOwner(), gs = s.settings, gym = gs.gym_name || 'DOON FITNESS';
-  const [busy, setBusy] = useState(false), [hint, setHint] = useState(false);
+  const [busy, setBusy] = useState(false), [hint, setHint] = useState(false), [np, setNp] = useState(perm()), [pref, setPref] = useState(prefOn());
   const nz = v => v || 'Not set';
   const save = async e => { e.preventDefault(); const f = new FormData(e.target); try { await saveSettings({ gym_name: f.get('gym_name'), phone: f.get('phone'), email: f.get('email'), upi: f.get('upi'), address: f.get('address') }); toast('Settings saved.'); } catch (x) { toast(x.message, 'err'); } };
   const sw = [['auto_renew_date', 'clock', 'Auto renewal date', 'No date needed while renewing, it is set automatically', 'Choose the date the member paid the fee while renewing'], ['expired_popup', 'bell', 'Expired members popup', 'A popup lists expired members when the app is opened', 'No popup when the app is opened']];
   const flip = async (col, on) => { try { await toggleSetting(col, on); toast(`${sw.find(x => x[0] === col)[2]} is ${on ? 'ON.' : 'OFF.'}`); } catch (x) { toast(x.message, 'err'); } };
   const install = async () => { if (standalone() || s.installed) return toast('App is already installed on this device.'); if (s.installEvent) return installApp(); setHint(true); };
+  const askNotif = async () => {
+    if (isIOS && !isStandalone()) return toast('iPhone: first tap Share → Add to Home Screen, then open the app from the home screen.', 'err');
+    if (!supported()) return toast('This browser does not support notifications.', 'err');
+    const r = await requestPerm(); setNp(r);
+    if (r === 'granted') { setPrefOn(true); setPref(true); toast('Notifications are ON.'); notify('Notifications are ON', 'You will get alerts for members, payments and expiry.', { force: true }); }
+    else toast(r === 'denied' ? 'Blocked. Phone Settings → Apps → DOON FITNESS → Notifications → Allow.' : 'Notifications not allowed yet.', 'err');
+  };
+  const flipNotif = () => { if (np !== 'granted') return askNotif(); setPrefOn(!pref); setPref(!pref); toast(`Notifications are ${!pref ? 'ON' : 'OFF'}.`); };
+  const testNotif = async () => {
+    if (isIOS && !isStandalone()) return toast('iPhone: first tap Share → Add to Home Screen, then open the app from the home screen.', 'err');
+    if (!supported()) return toast('This browser does not support notifications.', 'err');
+    if (perm() !== 'granted') return askNotif();
+    const ok = await notify('Test notification ✅', 'Great! Notifications are working on this phone.', { force: true, tag: 'df-test' });
+    toast(ok ? 'Test sent. Check your notification bar.' : 'Could not show it. Check the phone notification settings.', ok ? 'ok' : 'err');
+  };
   const doSync = async () => { setBusy(true); await syncNow(true); setBusy(false); toast(s.online ? 'Everything is up to date.' : 'You are offline. Changes will sync when internet is back.'); };
   return <>
     <div className="c sg"><div className="mk lgmk">{initial(gym)}</div><div className="mn"><b>{gym}</b><span className="mu">Signed in as {s.profile.full_name || s.profile.username} · {s.profile.role}</span></div></div>
     <button type="button" className="c rr" style={{ width: '100%', marginBottom: 14 }} onClick={install}><span className="ico"><Ic n="download" /></span><span className="tx"><b>{standalone() || s.installed ? 'App installed ✓' : 'Download / Install app'}</b><small>{standalone() || s.installed ? 'Opens like a normal app, works offline' : 'Add to home screen · works offline · fast start'}</small></span></button>
     {hint && <div className="c" style={{ marginBottom: 14 }}><b>{ios ? 'iPhone / iPad' : 'Install manually'}</b><p className="mu" style={{ marginTop: 6 }}>{ios ? 'Safari me Share button dabao → "Add to Home Screen".' : 'Browser menu (⋮) → "Install app" ya "Add to Home screen".'}</p></div>}
-    {own && <details className="c ac2"><summary><span className="ico"><Ic n="home" /></span><span className="tx"><b>Gym profile</b><small>Tap to edit name, phone, email, UPI, address</small></span><i className="chev" /></summary>
+    {own && <details className="c ac2"><summary><span className="ico"><Ic n="dumbbell" /></span><span className="tx"><b>Gym profile</b><small>Tap to edit name, phone, email, UPI, address</small></span><Ic n="chev-d" /></summary>
       <div className="bd"><div className="vd" style={{ margin: '0 0 16px' }}><div><span>Phone</span><b>{nz(gs.phone)}</b></div><div><span>Email</span><b>{nz(gs.email)}</b></div><div><span>UPI ID</span><b>{nz(gs.upi_id)}</b></div><div><span>Address</span><b>{nz(gs.address)}</b></div></div>
         <form className="sv" onSubmit={save} key={gs.updated_at}><div className="fg"><Field label="Gym name" name="gym_name" defaultValue={gs.gym_name || ''} /><Field label="Phone" name="phone" type="tel" defaultValue={gs.phone || ''} inputMode="tel" /><Field label="Email" name="email" type="email" defaultValue={gs.email || ''} /><Field label="UPI ID" name="upi" defaultValue={gs.upi_id || ''} /><Field label="Address" name="address" defaultValue={gs.address || ''} /></div><div className="fa"><button className="btn"><Ic n="check" />Save profile</button></div></form></div></details>}
     <div className="c lr">
+      <button type="button" className={`rr tgs${np === 'granted' && pref ? ' on' : ''}`} role="switch" aria-checked={np === 'granted' && pref} onClick={flipNotif}><span className="ico"><Ic n="bell" /></span><span className="tx"><b>Notifications</b><small>{np === 'granted' ? (pref ? 'ON · new members, renewals, payments, expiry alerts' : 'OFF · tap to turn on') : np === 'denied' ? 'Blocked in phone settings · tap for help' : np === 'unsupported' ? 'Not supported in this browser' : 'Tap to allow notifications'}</small></span><span className="sw2" /></button>
+      <button type="button" className="rr" onClick={testNotif}><span className="ico"><Ic n="check-c" /></span><span className="tx"><b>Send test notification</b><small>Tap to check if notifications reach this phone</small></span></button>
       {own && sw.map(([col, ic, t, onT, offT]) => { const on = !!gs[col]; return <button type="button" key={col} className={`rr tgs${on ? ' on' : ''}`} role="switch" aria-checked={on} onClick={() => flip(col, !on)}><span className="ico"><Ic n={ic} /></span><span className="tx"><b>{t}</b><small>{on ? 'ON · ' + onT : 'OFF · ' + offT}</small></span><span className="sw2" /></button>; })}
-      {own && <A className="rr" to="/plans"><span className="ico"><Ic n="wallet" /></span><span className="tx"><b>Membership plans</b><small>{s.plans.filter(p => p.status === 'active').length} active · add, edit or remove</small></span><i className="chev" /></A>}
-      <A className="rr" to="/shifts"><span className="ico"><Ic n="sun" /></span><span className="tx"><b>Shifts</b><small>{s.shifts.filter(p => p.status === 'active').length} active · timings and seats</small></span><i className="chev" /></A>
-      <A className="rr" to="/password"><span className="ico"><Ic n="lock" /></span><span className="tx"><b>Change password</b><small>Keep your account safe</small></span><i className="chev" /></A>
-      <button type="button" className="rr" onClick={doSync} disabled={busy}><span className="ico"><Ic n="refresh" /></span><span className="tx"><b>Sync now</b><small>{s.pending ? `${s.pending} change(s) waiting` : s.online ? 'All changes are saved online' : 'Offline — will sync automatically'}</small></span></button>
+      {own && <A className="rr" to="/plans"><span className="ico"><Ic n="tag" /></span><span className="tx"><b>Membership plans</b><small>{s.plans.filter(p => p.status === 'active').length} active · add, edit or remove</small></span><Ic n="chev-r" /></A>}
+      <A className="rr" to="/shifts"><span className="ico"><Ic n="sun" /></span><span className="tx"><b>Shifts</b><small>{s.shifts.filter(p => p.status === 'active').length} active · timings and seats</small></span><Ic n="chev-r" /></A>
+      <A className="rr" to="/password"><span className="ico"><Ic n="lock" /></span><span className="tx"><b>Change password</b><small>Keep your account safe</small></span><Ic n="chev-r" /></A>
+      <button type="button" className="rr" onClick={doSync} disabled={busy}><span className="ico"><Ic n="sync" /></span><span className="tx"><b>Sync now</b><small>{s.pending ? `${s.pending} change(s) waiting` : s.online ? 'All changes are saved online' : 'Offline — will sync automatically'}</small></span></button>
       <button type="button" className={`rr lqt${th.lq ? ' on' : ''}`} onClick={toggleLiquid}><span className="ico"><Ic n="drop" /></span><span className="tx"><b>Liquid effect</b><small>Buttons, icons and options turn liquid glass</small></span><span className="sw2" /></button>
       <button type="button" className="rr dm" onClick={toggleDark}><span className="ico"><Ic n="moon" /></span><span className="tx"><b>Dark mode</b><small>Switch light / dark look</small></span></button>
       <button type="button" className="rr out only-m" onClick={logout}><span className="ico"><Ic n="logout" /></span><span className="tx"><b>Log out</b></span></button></div></>;

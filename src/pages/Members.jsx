@@ -2,6 +2,7 @@ import { useMemo, useState, useDeferredValue } from 'react';
 import { Ic, A, Photo, Badge, go } from '../ui.jsx';
 import { useS } from '../lib/store.js';
 import { enrich } from '../lib/derive.js';
+import { Select } from '../controls.jsx';
 import { viewMember, viewPlans, viewPhoto } from '../components/Overlays.jsx';
 
 export default function Members({ p, q }) {
@@ -21,12 +22,12 @@ export default function Members({ p, q }) {
   const shown = rows.slice(0, lim);
   return <>
     <div className="flt"><div className="sr"><Ic n="search" /><input type="search" value={qs} onChange={e => setQs(e.target.value)} placeholder="Search name, phone or code" aria-label="Search members" enterKeyHint="search" /></div>
-      <select value={sh} onChange={e => setSh(e.target.value)} aria-label="Filter by shift"><option value="">All shifts</option><option value="none">No shift</option>{s.shifts.filter(x => x.status === 'active').map(x => <option key={x.id} value={x.id}>{x.shift_name}</option>)}</select></div>
+      <Select small label="Filter by shift" icon="sun" value={sh} onChange={setSh} options={[{ value: '', label: 'All shifts' }, { value: 'none', label: 'No shift' }, ...s.shifts.filter(x => x.status === 'active').map(x => ({ value: x.id, label: x.shift_name }))]} /></div>
     <div className="pl">{tabs.map(([k, l, n]) => <A key={k} to={`/${p}${k ? '?st=' + k : ''}`} className={stv === k ? 'on' : ''}>{l}<em>{n}</em></A>)}</div>
     <div className="cnt">{shown.length} {shown.length === 1 ? 'member' : 'members'}{rows.length > lim ? ' shown' : ''}</div>
     {shown.length ? <div className="lst">{shown.map(m => <article key={m.id} className={`c mc ${m.status}`}><div className="top">
       <Photo m={m} cls={m.status} onClick={e => { const i = e.currentTarget.querySelector('img'); i ? viewPhoto(i.src, m.client_name) : viewMember(m.id); }} />
-      <div className="mn"><b>{m.client_name}</b><span className="ln"><Ic n="sun" />{m.shift_name || 'No shift'}</span><span className="ln"><Ic n="wallet" />{m.plan_name || 'No plan'}</span></div><Badge s={m.status} /></div>
+      <div className="mn"><b>{m.client_name}</b><span className="ln"><Ic n="sun" />{m.shift_name || 'No shift'}</span><span className="ln"><Ic n="tag" />{m.plan_name || 'No plan'}</span></div><Badge s={m.status} /></div>
       <div className="ac3"><button type="button" className="btn o s" onClick={() => viewPlans(m.id)}><Ic n="clock" />Plans</button>
         {p === 'due' ? <A className="btn g s" to={`/renew/${m.id}`}><Ic n="refresh" />Renew</A> : <A className="btn o s" to={`/edit/${m.id}`}><Ic n="edit" />Edit</A>}
         <button type="button" className="btn s" onClick={() => viewMember(m.id)}><Ic n="user" />View</button></div></article>)}</div>

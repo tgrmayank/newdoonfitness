@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Ic } from '../ui.jsx';
 import { useS } from '../lib/store.js';
+import { Select, DateField } from '../controls.jsx';
 import { inr, fmtDTY, wa, tel, ymd, addDays, initial } from '../lib/util.js';
 
 const MLBL = { cash: 'Cash', online: 'Online', qr: 'UPI / QR' };
@@ -29,7 +30,7 @@ export default function Payments() {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = `payment-history-${t}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
   return <div className="ph-wrap">
-    <div className="ph-head"><div><h2 style={{ margin: 0 }}>Payment History</h2><p>Complete collection ledger · search, filter, review and export payment records.</p></div><div className="ph-actions"><button className="btn o" onClick={exportCsv}><Ic n="wallet" />Export CSV</button></div></div>
+    <div className="ph-head"><div><h2 style={{ margin: 0 }}>Payment History</h2><p>Complete collection ledger · search, filter, review and export payment records.</p></div><div className="ph-actions"><button className="btn o" onClick={exportCsv}><Ic n="download" />Export CSV</button></div></div>
     <div className="ph-stats">
       <div className="c ph-stat"><small>Matching transactions</small><strong>{rows.length.toLocaleString('en-IN')}</strong><em>{sm.pd} paid · {sm.pn} pending</em></div>
       <div className="c ph-stat"><small>Collected in results</small><strong>{inr(sm.col)}</strong><em>Paid transactions only</em></div>
@@ -37,11 +38,11 @@ export default function Payments() {
       <div className="c ph-stat"><small>Records on this page</small><strong>{shown.length}</strong><em>{shown.length ? `1–${shown.length}` : 0} shown</em></div></div>
     <div className="c" style={{ margin: 0 }}><div className="ph-filter">
       <label>Search all details<input type="search" value={f.q} onChange={e => up('q', e.target.value)} placeholder="Name, phone, member ID, receipt, plan or note" /></label>
-      <label>Payment method<select value={f.method} onChange={e => up('method', e.target.value)}><option value="">All methods</option><option value="cash">Cash</option><option value="online">Online</option><option value="qr">UPI / QR</option></select></label>
-      <label>Payment status<select value={f.status} onChange={e => up('status', e.target.value)}><option value="">All statuses</option>{['paid', 'pending', 'failed', 'refunded'].map(v => <option key={v} value={v}>{v[0].toUpperCase() + v.slice(1)}</option>)}</select></label>
-      <label>From date<input type="date" value={f.from} onChange={e => up('from', e.target.value)} /></label>
-      <label>To date<input type="date" value={f.to} onChange={e => up('to', e.target.value)} /></label>
-      <label>Sort by<select value={f.sort} onChange={e => up('sort', e.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="high">Amount: high to low</option><option value="low">Amount: low to high</option></select></label>
+      <label>Payment method<Select label="Payment method" icon="card" value={f.method} onChange={v => up('method', v)} options={[{ value: '', label: 'All methods' }, { value: 'cash', label: 'Cash' }, { value: 'online', label: 'Online' }, { value: 'qr', label: 'UPI / QR' }]} /></label>
+      <label>Payment status<Select label="Payment status" icon="check-c" value={f.status} onChange={v => up('status', v)} options={[{ value: '', label: 'All statuses' }, ...['paid', 'pending', 'failed', 'refunded'].map(v => ({ value: v, label: v[0].toUpperCase() + v.slice(1) }))]} /></label>
+      <label>From date<DateField value={f.from} onChange={v => up('from', v)} placeholder="Any date" max={f.to || undefined} /></label>
+      <label>To date<DateField value={f.to} onChange={v => up('to', v)} placeholder="Any date" min={f.from || undefined} /></label>
+      <label>Sort by<Select label="Sort by" icon="filter" value={f.sort} onChange={v => up('sort', v)} options={[{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }, { value: 'high', label: 'Amount: high to low' }, { value: 'low', label: 'Amount: low to high' }]} /></label>
       <div className="ph-buttons"><button className="btn o" type="button" onClick={() => { setF({ q: '', method: '', status: '', from: '', to: '', sort: 'newest' }); setLim(50); }}><Ic n="refresh" />Reset all</button></div></div>
       <div className="ph-quick">{Object.entries(quick).map(([l, [a, b]]) => <a key={l} href="#/payments" onClick={e => { e.preventDefault(); setF({ ...f, from: a, to: b }); setLim(50); }}>{l}</a>)}</div></div>
     <div className="ph-pager"><span className="cnt">Showing {shown.length ? 1 : 0}–{shown.length} of {rows.length.toLocaleString('en-IN')} matching payment records</span></div>
@@ -53,7 +54,7 @@ export default function Payments() {
       {r.payment_note && <div className="ph-note"><strong>Payment note:</strong> {r.payment_note}</div>}
       <div className="ph-foot"><div className="ph-badges"><span className="ph-pill">{MLBL[r.payment_method]}</span></div>
         <div className="ph-actions">{ph && <a className="btn o s" href={tel(ph)}><Ic n="phone" />Call payer</a>}{ph && <a className="btn o s" target="_blank" rel="noopener noreferrer" href={wa(ph, `Hello ${name || 'there'}, regarding your payment receipt #${r.receipt || ''} of ${inr(r.amount)}.`)}><Ic n="chat" />WhatsApp</a>}</div></div></article>; })}</div>
-      : <div className="c ph-empty"><Ic n="wallet" /><b>No payment records found</b><p className="mu">Try changing your search, date range, method or status filters.</p></div>}
-    {rows.length > lim && <div className="ph-pager"><span /><button className="btn" onClick={() => setLim(lim + 50)}>Next records <Ic n="plus" /></button></div>}
+      : <div className="c ph-empty"><Ic n="receipt" /><b>No payment records found</b><p className="mu">Try changing your search, date range, method or status filters.</p></div>}
+    {rows.length > lim && <div className="ph-pager"><span /><button className="btn" onClick={() => setLim(lim + 50)}>Next records <Ic n="chev-d" /></button></div>}
   </div>;
 }
