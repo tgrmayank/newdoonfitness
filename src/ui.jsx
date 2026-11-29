@@ -5,6 +5,7 @@ export { useRoute, go, replace, back, canBack };
 import ICONS from './icons.js';
 import { photoUrl, useS } from './lib/store.js';
 import { initial, inr, tm as tmx } from './lib/util.js';
+import Illus from './components/Illus.jsx';
 
 const ALL = ICONS;
 const FILTER = '<filter id="lg" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.011 0.03" numOctaves="2" seed="4" result="n"/><feGaussianBlur in="n" stdDeviation="1.4" result="nb"/><feDisplacementMap in="SourceGraphic" in2="nb" scale="24" xChannelSelector="R" yChannelSelector="G"/></filter>';
@@ -36,7 +37,9 @@ export function Photo({ m, cls = '', onClick }) {
 }
 export const Badge = ({ s }) => <span className={`b ${s}`}>{s === 'due' ? 'Due soon' : s[0].toUpperCase() + s.slice(1)}</span>;
 export const Field = ({ label, ...p }) => <label>{label}<input {...p} /></label>;
-export const Empty = ({ icon, text, children }) => <div className="c em"><Ic n={icon} /><p>{text}</p>{children}</div>;
+const EK = { sun: 'shifts', tag: 'plans', alert: 'search', receipt: 'payments', users: 'members', lock: 'lock' };
+/* empty screen: picture + short title + one line of help + optional button. kind: members | clear | search | payments | plans | shifts | lock | history */
+export const Empty = ({ kind, icon, title, text, compact, children }) => <div className={`${compact ? '' : 'c '}emx${compact ? ' cp' : ''}`}><Illus kind={kind || EK[icon] || 'search'} /><h3>{title || text}</h3>{title && text && <p>{text}</p>}{children}</div>;
 const PAY = [['cash', 'Cash', 'cash'], ['online', 'Online', 'card'], ['qr', 'UPI / QR', 'qr']];
 export const PayGroup = ({ value = 'cash', onChange }) => <div className="rg" role="radiogroup" aria-label="Payment method">{PAY.map(([v, l, ic]) => <label key={v}><input type="radio" name="pm" value={v} checked={value === v} onChange={() => onChange(v)} /><span><Ic n={ic} />{l}</span></label>)}</div>;
 /* dropdowns: onChange gets the chosen value directly (not an event) */

@@ -20,11 +20,11 @@ export default function App() {
     '': ['dashboard', null, <Dashboard />],
     members: ['members', null, <Members key={r.raw} p="members" q={q} />],
     due: ['due', null, <Members key={r.raw} p="due" q={q} />],
-    'add-member': ['add', 'Add Member', <AddMember />],
-    renew: ['renew', 'Renew membership', <RenewMember id={id} />],
-    edit: ['edit', 'Edit member', <EditMember id={id} />],
-    shifts: ['shifts', null, <Shifts />], plans: ['plans', null, <Plans />], payments: ['payments', 'Payment History', <Payments />],
-    password: ['password', null, <Password />], settings: ['settings', null, <Settings />],
+    'add-member': ['add', 'Add Member', <AddMember />, true],
+    renew: ['renew', 'Renew membership', <RenewMember id={id} />, true],
+    edit: ['edit', 'Edit member', <EditMember id={id} />, true],
+    shifts: ['shifts', null, <Shifts />, true], plans: ['plans', null, <Plans />, true], payments: ['payments', 'Payment History', <Payments />, true],
+    password: ['password', null, <Password />, true], settings: ['settings', null, <Settings />],
   }[seg || ''] || ['dashboard', 'Not found', <div className="c em"><Ic n="alert" /><p>Page not found.</p><a className="btn" href="#/">Go to dashboard</a></div>];
-  return <Layout active={pg[0]} title={pg[1]}>{pg[2]}</Layout>;
+  return <Layout active={pg[0]} title={pg[1]} own={pg[3]}>{pg[2]}</Layout>;
 }
