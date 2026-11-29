@@ -1,26 +1,20 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { Select } from './controls.jsx';
+import { useRoute, go, replace, back, canBack } from './lib/nav.js';
+export { useRoute, go, replace, back, canBack };
 import ICONS from './icons.js';
 import { photoUrl, useS } from './lib/store.js';
 import { initial, inr, tm as tmx } from './lib/util.js';
 
-const EXTRA = {
-  download: '<path d="M12 3v12M7 11l5 5 5-5M4 20h16"/>',
-  wifioff: '<path d="M2 8.8a15 15 0 0120 0M5 12.5a10 10 0 0114 0M8.5 16a5 5 0 017 0M12 20h.01M3 3l18 18"/>',
-  shield: '<path d="M12 3l8 3v6c0 5-3.4 8-8 9-4.6-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
-};
-const ALL = { ...ICONS, ...EXTRA };
+const ALL = ICONS;
 const FILTER = '<filter id="lg" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.011 0.03" numOctaves="2" seed="4" result="n"/><feGaussianBlur in="n" stdDeviation="1.4" result="nb"/><feDisplacementMap in="SourceGraphic" in2="nb" scale="24" xChannelSelector="R" yChannelSelector="G"/></filter>';
 const SPRITE = '<defs>' + FILTER + Object.entries(ALL).map(([k, v]) => `<symbol id="i-${k}" viewBox="0 0 24 24">${v}</symbol>`).join('') + '</defs>';
 export const Sprite = () => <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: SPRITE }} />;
 export const Ic = ({ n }) => <svg className="i" aria-hidden="true"><use href={`#i-${n}`} /></svg>;
 
-/* ---------- hash router: #/members?st=due ---------- */
-const parse = () => { const h = location.hash.replace(/^#/, '') || '/'; const [p, q = ''] = h.split('?'); return { path: p || '/', q: new URLSearchParams(q), raw: h }; };
-let cur = parse(); const rs = new Set();
-addEventListener('hashchange', () => { cur = parse(); rs.forEach(f => f()); scrollTo(0, 0); });
-export const useRoute = () => useSyncExternalStore(cb => { rs.add(cb); return () => rs.delete(cb); }, () => cur);
-export const go = to => { location.hash = to; };
+/* ---------- router lives in lib/nav.js ---------- */
 export const A = ({ to, children, ...p }) => <a href={'#' + to} {...p}>{children}</a>;
+export const BackBtn = ({ to = '/', children, className = 'btn o', ...p }) => <button type="button" className={className} onClick={() => back(to)} {...p}>{children}</button>;
 
 /* ---------- theme (dark / colour / liquid) ---------- */
 const H = document.documentElement;
@@ -43,9 +37,18 @@ export function Photo({ m, cls = '', onClick }) {
 export const Badge = ({ s }) => <span className={`b ${s}`}>{s === 'due' ? 'Due soon' : s[0].toUpperCase() + s.slice(1)}</span>;
 export const Field = ({ label, ...p }) => <label>{label}<input {...p} /></label>;
 export const Empty = ({ icon, text, children }) => <div className="c em"><Ic n={icon} /><p>{text}</p>{children}</div>;
-export const PayGroup = ({ value = 'cash', onChange }) => <div className="rg">{[['cash', 'Cash'], ['online', 'Online'], ['qr', 'UPI / QR']].map(([v, l]) => <label key={v}><input type="radio" name="pm" value={v} checked={value === v} onChange={() => onChange(v)} /><span>{l}</span></label>)}</div>;
-export const ShiftSelect = ({ shifts, ...p }) => <select {...p}><option value="">No shift</option>{shifts.filter(s => s.status === 'active').map(s => <option key={s.id} value={s.id}>{s.shift_name} ({tmx(s.start_time)} - {tmx(s.end_time)})</option>)}</select>;
-export const PlanSelect = ({ plans, blank, ...p }) => <select required {...p}>{blank && <option value="">Select plan</option>}{plans.filter(x => x.status === 'active').sort((a, b) => a.duration_days - b.duration_days).map(x => <option key={x.id} value={x.id}>{x.plan_name} — {x.duration_days} days — {inr(x.amount)}</option>)}</select>;
+const PAY = [['cash', 'Cash', 'cash'], ['online', 'Online', 'card'], ['qr', 'UPI / QR', 'qr']];
+export const PayGroup = ({ value = 'cash', onChange }) => <div className="rg" role="radiogroup" aria-label="Payment method">{PAY.map(([v, l, ic]) => <label key={v}><input type="radio" name="pm" value={v} checked={value === v} onChange={() => onChange(v)} /><span><Ic n={ic} />{l}</span></label>)}</div>;
+/* dropdowns: onChange gets the chosen value directly (not an event) */
+export function ShiftSelect({ shifts, value, defaultValue = '', onChange, name, label = 'Choose shift', allLabel = 'No shift' }) {
+  const [own, setOwn] = useState(defaultValue); const v = value ?? own;
+  const opts = [{ value: '', label: allLabel }, ...shifts.filter(s => s.status === 'active').map(s => ({ value: s.id, label: s.shift_name, sub: `${tmx(s.start_time)} - ${tmx(s.end_time)}` }))];
+  return <Select name={name} label={label} icon="sun" value={v} onChange={x => { setOwn(x); onChange?.(x); }} options={opts} />;
+}
+export function PlanSelect({ plans, blank, value, onChange, required = true }) {
+  const opts = plans.filter(x => x.status === 'active').sort((a, b) => a.duration_days - b.duration_days).map(x => ({ value: x.id, label: x.plan_name, sub: `${x.duration_days} days · ${inr(x.amount)}` }));
+  return <Select label="Choose plan" icon="wallet" required={required} placeholder="Select plan" value={value} onChange={onChange} options={opts} />;
+}
 export function useSubmit(fn) {
   const [busy, setBusy] = useState(false);
   return [busy, async e => { e.preventDefault(); if (busy) return; setBusy(true); try { await fn(new FormData(e.target), e.target); } finally { setBusy(false); } }];
