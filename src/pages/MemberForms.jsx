@@ -24,7 +24,7 @@ export function AddMember() {
   const s = useS();
   const [step, setStep] = useState(0), [d, setD] = useState({ name: '', phone: '', alt: '', idn: '', shift: '' });
   const [plan, setPlan] = useState(''), [start, setStart] = useState(today()), [pm, setPm] = useState('cash'), [file, setFile] = useState(null), [busy, setBusy] = useState(false);
-  const set = k => e => setD({ ...d, [k]: e.target.value });
+  const set = k => e => { const v = e.target.value; setD(x => ({ ...x, [k]: v })); };
   const pl = s.plans.find(p => p.id === plan), sh = s.shifts.find(x => x.id === d.shift);
   const to = n => { setStep(n); scrollTo(0, 0); };
   const next = async () => {
@@ -47,7 +47,7 @@ export function AddMember() {
       <PhotoField file={file} setFile={setFile} /></div>}
     {step === 1 && <div className="am-f" key="s1">
       <label>Plan *<PlanSelect plans={s.plans} value={plan} onChange={setPlan} /></label>
-      <label>Shift (optional)<ShiftSelect shifts={s.shifts} value={d.shift} onChange={v => setD({ ...d, shift: v })} /></label>
+      <label>Shift (optional)<ShiftSelect shifts={s.shifts} value={d.shift} onChange={v => setD(x => ({ ...x, shift: v }))} /></label>
       <label>Start date *<DateField required value={start} onChange={setStart} /></label>
       {pl && <div className="pv"><Ic n="calendar-check" />{inr(pl.amount)} · membership ends {ends}</div>}</div>}
     {step === 2 && <div className="am-f" key="s2">
@@ -65,7 +65,7 @@ export function RenewMember({ id }) {
   const s = useS(), raw = s.members.find(m => m.id === id); const [plan, setPlan] = useState(raw?.current_plan_id || ''), [fee, setFee] = useState(today()), [pm, setPm] = useState('cash'), [busy, setBusy] = useState(false);
   if (!raw) return <NotFound />; const m = enrich(raw, s), auto = !!s.settings.auto_renew_date, sd = renewStart(m.plan_expiry_date, today());
   const submit = async e => {
-    e.preventDefault(); if (busy) return; setBusy(true);
+    e.preventDefault(); if (busy) return; if (!plan) return toast('Please choose a plan.', 'err'); setBusy(true);
     try { const exp = await renewMember({ mid: id, planId: plan, fee, note: new FormData(e.target).get('note'), pm }); toast('Membership renewed. Active until ' + fmtD(exp) + '.'); back('/members'); }
     catch (x) { toast(x.message, 'err'); setBusy(false); }
   };
@@ -82,13 +82,13 @@ export function RenewMember({ id }) {
 export function EditMember({ id }) {
   const s = useS(), raw = s.members.find(m => m.id === id);
   const [file, setFile] = useState(null), [rm, setRm] = useState(false), [inactive, setInactive] = useState(!!raw?.inactive), [busy, setBusy] = useState(false);
-  const [plan, setPlan] = useState(raw?.current_plan_id || ''), [start, setStart] = useState(raw?.plan_start_date || today()), [pay, setPay] = useState(false), [pm, setPm] = useState('cash');
+  const [plan, setPlan] = useState(raw?.current_plan_id || ''), [start, setStart] = useState(raw?.plan_start_date || today()), [pay, setPay] = useState(false), [pm, setPm] = useState('cash'), [pbusy, setPbusy] = useState(false);
   if (!raw) return <NotFound />; const m = enrich(raw, s);
   const hist = s.payments.filter(p => p.member_id === id).sort((a, b) => a.paid_at < b.paid_at ? 1 : -1).slice(0, 8);
-  const save = async e => { e.preventDefault(); if (busy) return; const f = new FormData(e.target); setBusy(true);
+  const save = async e => { e.preventDefault(); if (busy) return; const f = new FormData(e.target); if (!String(f.get('name') || '').trim() || !String(f.get('phone') || '').trim()) return toast('Name and phone are required.', 'err'); setBusy(true);
     try { await editMember({ mid: id, name: f.get('name'), phone: f.get('phone'), alt: f.get('alt'), idn: f.get('idn'), shiftId: f.get('shift'), inactive, photo: file, rmPhoto: rm }); toast('Member details updated.'); back('/members'); } catch (x) { toast(x.message, 'err'); setBusy(false); } };
-  const plan2 = async e => { e.preventDefault(); const f = new FormData(e.target);
-    try { const exp = await changePlan({ mid: id, planId: plan, start, pay, pm, pamt: f.get('pamt') }); toast('Plan changed. Active until ' + fmtD(exp) + '.'); back('/members'); } catch (x) { toast(x.message, 'err'); } };
+  const plan2 = async e => { e.preventDefault(); if (pbusy) return; if (!plan) return toast('Please choose a plan.', 'err'); const f = new FormData(e.target); setPbusy(true);
+    try { const exp = await changePlan({ mid: id, planId: plan, start, pay, pm, pamt: f.get('pamt') }); toast('Plan changed. Active until ' + fmtD(exp) + '.'); back('/members'); } catch (x) { toast(x.message, 'err'); setPbusy(false); } };
   const del = async () => { if (!(await ask({ title: 'Delete this member?', text: 'Their payments and plan history will also be deleted. This cannot be undone.', yes: 'Delete', danger: true }))) return; try { await deleteMember(id); toast('Member deleted.'); replace('/members'); } catch (x) { toast(x.message, 'err'); } };
   return <><Head m={m} sub={<><span className="mu">{m.member_code}</span><span className="mu">{m.plan_name || 'No plan'} · {lefttxt(m.days, m.plan_expiry_date)}</span></>} />
     <form className="c sv" id="ed-form" onSubmit={save}><h3>Member details</h3>
@@ -102,8 +102,8 @@ export function EditMember({ id }) {
       <Preview plan={s.plans.find(p => p.id === plan)} start={start} />
       <label className="chk"><input type="checkbox" checked={pay} onChange={e => setPay(e.target.checked)} /><i className="cb"><Ic n="check" /></i>Also record a payment</label>
       <PayGroup value={pm} onChange={setPm} /><div className="fg" style={{ marginTop: 12 }}><Field label="Amount received (blank = plan price)" name="pamt" type="number" min="0" step="0.01" inputMode="decimal" /></div>
-      <div className="fa"><button className="btn"><Ic n="refresh" />Update plan</button></div></form>
-    <div className="c"><h3>Recent payments</h3>{hist.map(r => <div className="rw" key={r.id}><div className="av"><Ic n="receipt" /></div><div className="mn"><b>{r.payment_note || 'Payment'}</b><span className="mu">{r.payment_method.toUpperCase()} · {fmtDTY(r.paid_at)}</span></div><span className="amt">{inr(r.amount)}</span></div>)}{!hist.length && <p className="mu">No payments recorded.</p>}</div>
+      <div className="fa"><button className="btn" disabled={pbusy}><Ic n="refresh" />{pbusy ? 'Updating…' : 'Update plan'}</button></div></form>
+    <div className="c"><h3>Recent payments</h3>{hist.map(r => <div className="rw" key={r.id}><div className="av"><Ic n="receipt" /></div><div className="mn"><b>{r.payment_note || 'Payment'}</b><span className="mu">{String(r.payment_method || '').toUpperCase()} · {fmtDTY(r.paid_at)}</span></div><span className="amt">{inr(r.amount)}</span></div>)}{!hist.length && <p className="mu">No payments recorded.</p>}</div>
     {isOwner() && <div className="c"><h3>Delete member</h3><p className="mu" style={{ marginBottom: 12 }}>Removes this member with all payments and plan history. To keep records, set Status to Inactive instead.</p><button type="button" className="btn r" onClick={del}><Ic n="trash" />Delete member</button></div>}
     <ActionBar fallback="/members"><button className="btn" form="ed-form" disabled={busy}><Ic n="check" />Save changes</button></ActionBar></>;
 }
