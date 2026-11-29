@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Ic, A, Photo, Badge, Field, PayGroup, PlanSelect, ShiftSelect, Empty, go, replace, back, BackBtn } from '../ui.jsx';
 import { DateField, Select, ask } from '../controls.jsx';
 import { useS, toast, isOwner, addMember, renewMember, editMember, changePlan, deleteMember } from '../lib/store.js';
@@ -8,16 +8,17 @@ import { viewPhoto } from '../components/Overlays.jsx';
 import { ActionBar } from '../components/ActionBar.jsx';
 
 function PhotoField({ member, file, setFile, rm, setRm }) {
-  const [prev, setPrev] = useState('');
-  const pick = e => { const f = e.target.files?.[0]; if (!f) return; if (f.size > 25 * 1048576) { toast('Photo is too big. Please choose one under 25 MB.', 'err'); e.target.value = ''; return; } setFile(f); setPrev(URL.createObjectURL(f)); };
+  const prev = useMemo(() => (file ? URL.createObjectURL(file) : ''), [file]);
+  useEffect(() => () => { if (prev) URL.revokeObjectURL(prev); }, [prev]);
+  const pick = e => { const f = e.target.files?.[0]; if (!f) return; if (f.size > 25 * 1048576) { toast('Photo is too big. Please choose one under 25 MB.', 'err'); e.target.value = ''; return; } setFile(f); e.target.value = ''; };
   return <div className="pu"><div className="pv0">{prev ? <img src={prev} alt="" /> : member && !rm ? <Photo m={member} /> : <Ic n="user" />}</div>
-    <div><label className="btn o s"><Ic n="camera" />{prev || member?.photo ? 'Change photo' : 'Add photo'}<input type="file" accept="image/*" onChange={pick} style={{ display: 'none' }} /></label>
+    <div><label className="btn o s"><Ic n="camera" />{prev || (member?.photo && !rm) ? 'Change photo' : 'Add photo'}<input type="file" accept="image/*" onChange={pick} style={{ display: 'none' }} /></label>
       <small>{file ? file.name + ' selected' : 'Any photo · it is shrunk automatically in the background'}</small>
       {member?.photo && !file && <label className="chk" style={{ margin: '10px 0 0', fontSize: 13 }}><input type="checkbox" checked={rm} onChange={e => setRm(e.target.checked)} /><i className="cb"><Ic n="check" /></i>Remove current photo</label>}</div></div>;
 }
 const Preview = ({ plan, start, exp }) => { if (!plan || !start) return null; const b = exp ? renewStart(exp, start) : start; return <div className="pv"><Ic n="calendar-check" />{inr(plan.amount)} · membership ends {fmtD(addDays(b, plan.duration_days - 1))}</div>; };
 
-const STEPS = [['Who is joining?', 'Name and phone are enough to start.'], ['Choose the membership', 'Pick a plan, a shift and the start date.'], ['Payment and photo', 'Check the details, then save.']];
+const STEPS = [['Who is joining?', 'Name and phone are enough to start. You can add a photo here too.'], ['Choose the membership', 'Pick a plan, a shift and the start date.'], ['Payment', 'Check the details, then save.']];
 /* Add member: three short steps, each fits one screen, so nothing needs scrolling. */
 export function AddMember() {
   const s = useS();
@@ -42,16 +43,16 @@ export function AddMember() {
       <Field label="Full name *" value={d.name} onChange={set('name')} autoComplete="off" enterKeyHint="next" />
       <Field label="Phone number *" type="tel" inputMode="tel" value={d.phone} onChange={set('phone')} enterKeyHint="next" />
       <Field label="Alternate phone (optional)" type="tel" inputMode="tel" value={d.alt} onChange={set('alt')} enterKeyHint="next" />
-      <Field label="ID number (optional)" value={d.idn} onChange={set('idn')} enterKeyHint="done" /></div>}
+      <Field label="ID number (optional)" value={d.idn} onChange={set('idn')} enterKeyHint="done" />
+      <PhotoField file={file} setFile={setFile} /></div>}
     {step === 1 && <div className="am-f" key="s1">
       <label>Plan *<PlanSelect plans={s.plans} value={plan} onChange={setPlan} /></label>
       <label>Shift (optional)<ShiftSelect shifts={s.shifts} value={d.shift} onChange={v => setD({ ...d, shift: v })} /></label>
       <label>Start date *<DateField required value={start} onChange={setStart} /></label>
       {pl && <div className="pv"><Ic n="calendar-check" />{inr(pl.amount)} · membership ends {ends}</div>}</div>}
     {step === 2 && <div className="am-f" key="s2">
-      <div className="am-sum">{[['Name', d.name.trim()], ['Phone', d.phone.trim()], ['Plan', pl ? `${pl.plan_name} · ${pl.duration_days} days` : ''], ['Shift', sh ? sh.shift_name : 'No shift'], ['Ends on', ends], ['Amount', pl ? inr(pl.amount) : '']].map(([k, v]) => <div key={k}><span>{k}</span><b>{v || '-'}</b></div>)}</div>
-      <div><div className="am-lb">How did they pay?</div><PayGroup value={pm} onChange={setPm} /></div>
-      <PhotoField file={file} setFile={setFile} /></div>}
+      <div className="am-sum">{[['Name', d.name.trim()], ['Phone', d.phone.trim()], ['Plan', pl ? `${pl.plan_name} · ${pl.duration_days} days` : ''], ['Shift', sh ? sh.shift_name : 'No shift'], ['Ends on', ends], ['Amount', pl ? inr(pl.amount) : ''], ['Photo', file ? 'Added' : 'Not added']].map(([k, v]) => <div key={k}><span>{k}</span><b>{v || '-'}</b></div>)}</div>
+      <div><div className="am-lb">How did they pay?</div><PayGroup value={pm} onChange={setPm} /></div></div>}
     <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
     <ActionBar backLabel={step ? 'Back' : 'Cancel'} backIcon={step ? 'back' : 'close'} onBack={() => step ? to(step - 1) : back('/members')}>
       <button type="button" className="btn" disabled={busy} onClick={next}>{step < 2 ? <>Next<Ic n="chev-r" /></> : <><Ic n="check" />{busy ? 'Saving…' : 'Save member'}</>}</button></ActionBar></form>;
