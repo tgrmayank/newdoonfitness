@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Ic, A, Photo, Badge, Empty, go } from '../ui.jsx';
-import { useOverlay, leaveTo } from '../lib/nav.js';
+import { useOverlay, leaveTo, lockScroll } from '../lib/nav.js';
 import { ActionBar } from './ActionBar.jsx';
 import { useS, getS } from '../lib/store.js';
 import { enrich, details } from '../lib/derive.js';
@@ -17,7 +17,7 @@ const useO = () => useSyncExternalStore(cb => { subs.add(cb); return () => subs.
 export function Lightbox() {
   const o = useO(); const [z, setZ] = useState(false); const [org, setOrg] = useState('');
   useEffect(() => { setZ(false); }, [o.photo]);
-  useEffect(() => { document.body.classList.toggle('nsc', !!o.photo); }, [o.photo]);
+  useEffect(() => (o.photo ? lockScroll() : undefined), [!!o.photo]);
   const close = () => setO({ photo: null }); useOverlay(!!o.photo, close);
   return <div className={`lbx${o.photo ? ' open' : ''}`} role="dialog" aria-label="Member photo" onClick={close}>
     <button type="button" className="lbc" onClick={close} aria-label="Close photo"><Ic n="close" /></button>
@@ -61,7 +61,7 @@ export function PlanHistory() {
       {!rows.length ? <Empty kind="history" compact title="No plan history yet" text="Plans taken by this member will be listed here." /> : <div className="hl">
         <div className="he sm">{row('Total plans taken', rows.length)}{row('Total amount paid', inr(rows.reduce((a, r) => a + Number(r.amount), 0)))}</div>
         {rows.map((r, i) => <div key={r.id} className={`he${r.cur ? ' cur' : ''}`}><div className="t"><span>Plan {rows.length - i}: {r.plan_name}</span><em>{r.cur ? 'Current' : 'Past'}</em></div>
-          {row('Amount', inr(r.amount))}{row('Duration', r.duration_days + ' days')}{row('Start date', fmtD(r.start_date))}{row('End date', fmtD(r.expiry_date))}{row('Status', r.left)}{row('Payment mode', r.pay ? r.pay.payment_method.toUpperCase() : '-')}{row('Paid on', r.pay ? fmtD(r.pay.paid_at) : '-')}{r.pay?.payment_note && row('Note', r.pay.payment_note)}</div>)}</div>}
+          {row('Amount', inr(r.amount))}{row('Duration', r.duration_days + ' days')}{row('Start date', fmtD(r.start_date))}{row('End date', fmtD(r.expiry_date))}{row('Status', r.left)}{row('Payment mode', r.pay ? String(r.pay.payment_method || '').toUpperCase() || '-' : '-')}{row('Paid on', r.pay ? fmtD(r.pay.paid_at) : '-')}{r.pay?.payment_note && row('Note', r.pay.payment_note)}</div>)}</div>}
     </div><ActionBar inline onBack={close} /></div></div>;
 }
 
@@ -70,7 +70,7 @@ export function ExpiredPopup() {
   const s = useS(); const [open, setOpen] = useState(false);
   const rows = s.members.map(m => enrich(m, s)).filter(m => m.status === 'expired').sort((a, b) => a.plan_expiry_date < b.plan_expiry_date ? 1 : -1);
   useEffect(() => { if (s.settings.expired_popup && rows.length && !sessionStorage.dfxp) { sessionStorage.dfxp = 1; setOpen(true); } }, [s.settings.expired_popup, rows.length > 0]);
-  useEffect(() => { document.body.classList.toggle('nsc', open); return () => document.body.classList.remove('nsc'); }, [open]);
+  useEffect(() => (open ? lockScroll() : undefined), [open]);
   const close = () => setOpen(false); useOverlay(open, close);
   if (!open) return null; const gym = s.settings.gym_name || 'DOON FITNESS';
   return <div className="xpo" role="dialog" aria-modal="true" aria-label="Expired memberships"><div className="xbk" onClick={close} /><div className="xpd">

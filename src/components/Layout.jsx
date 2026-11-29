@@ -32,13 +32,13 @@ export default function Layout({ active, title, own, children }) {
     return () => clearTimeout(x);
   }, []);
   useOverlay(more, () => setMore(false)); useOverlay(thm, () => setThm(false)); useSwipeNav(active);
-  useEffect(() => { document.title = `${t} — ${gym}`; }, [t, gym]);
+  useEffect(() => { document.title = t === gym ? gym : `${t} — ${gym}`; }, [t, gym]);
   useEffect(() => { const f = e => { if (e.key === 'Escape') { setMore(false); setThm(false); } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
-  useEffect(() => { if (!s.flash) return; const id = s.flash.id; const x = setTimeout(() => { const el = document.getElementById('ts'); if (el) { el.style.transition = 'opacity .3s'; el.style.opacity = '0'; } }, 3800); return () => clearTimeout(x); }, [s.flash]);
+  useEffect(() => { if (!s.flash) return; const id = s.flash.id; const x = setTimeout(() => { const el = document.getElementById('ts'); if (el) { el.style.transition = 'opacity .3s'; el.style.opacity = '0'; setTimeout(() => { el.style.display = 'none'; }, 350); } }, 3800); return () => clearTimeout(x); }, [s.flash]);
   const MAIN = ['dashboard', 'members', 'due'], showBack = !MAIN.includes(active);
   const moreOn = ['shifts', 'plans', 'payments', 'password', 'settings'].includes(active);
-  /* where Back goes when there is no earlier page: Settings -> Home (never back to itself), other More pages -> Settings */
-  const backTo = active === 'settings' ? '/' : moreOn ? '/settings' : '/members';
+  /* where Back goes when there is no earlier page (after a reload / opened from a notification): More pages -> Home, others -> Members */
+  const backTo = moreOn ? '/' : '/members';
   const date = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' });
   return <>
     <Sprite />
