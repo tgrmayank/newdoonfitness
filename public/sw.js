@@ -51,3 +51,20 @@ self.addEventListener('fetch', e => {
     return hit || net;
   }));
 });
+
+
+/* notification tap: open / focus the app on the right page */
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const to = '/#' + ((e.notification.data && e.notification.data.url) || '/');
+  e.waitUntil((async () => {
+    const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of cs) { if ('focus' in c) { await c.focus(); try { await c.navigate(to); } catch (_) {} return; } }
+    await self.clients.openWindow(to);
+  })());
+});
+/* ready for real background push (needs a server, see README) */
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (_) {}
+  e.waitUntil(self.registration.showNotification(d.title || 'DOON FITNESS', { body: d.body || '', icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data: { url: d.url || '/' } }));
+});
