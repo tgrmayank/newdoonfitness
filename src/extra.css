@@ -1,0 +1,6 @@
+/* additions for the PWA / offline version */
+.net{position:sticky;top:0;z-index:60;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 14px;background:#33270d;color:#ffd98a;font-size:13px;font-weight:600;cursor:default}
+.net.on{background:var(--pr);color:#fff;cursor:pointer}
+.net .i{width:16px;height:16px}
+html.nsc,body.nsc{overflow:hidden}
+.sec-note{font-size:13px;color:var(--mu);margin-top:6px}
