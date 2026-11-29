@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Ic } from './ui.jsx';
-import { useOverlay } from './lib/nav.js';
+import { useOverlay, lockScroll } from './lib/nav.js';
 
 /* ---------------- Select ---------------- */
 /* The dropdown list + its full-screen backdrop are drawn on document.body (a portal), so:

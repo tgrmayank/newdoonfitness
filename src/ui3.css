@@ -109,7 +109,7 @@ main[data-sw=r]{animation:swr .26s ease-out}
 .ph-quick button.on{background:var(--pr);border-color:var(--pr);color:#fff}
 .ph-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px;background:var(--cd);border:1px solid var(--bo);border-radius:12px}
 .ph-panel .dd{min-width:0}
-.ph-panel .dd-t{height:42px;font-size:14px}
+.ph-panel .dd-t{height:42px;font-size:13.5px;padding:0 10px;gap:7px}
 .ph-panel>.btn{height:42px;justify-content:center;grid-column:1/-1}
 .ph-panel>.btn:disabled{opacity:.45}
 @media(min-width:900px){.ph-panel{grid-template-columns:repeat(5,minmax(0,1fr))}.ph-panel>.btn{grid-column:auto}}

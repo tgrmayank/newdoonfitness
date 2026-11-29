@@ -26,6 +26,6 @@ export default function App() {
     shifts: ['shifts', null, <Shifts />, true], plans: ['plans', null, <Plans />, true], payments: ['payments', 'Payment History', <Payments />, true],
     password: ['password', null, <Password />, true], settings: ['settings', null, <Settings />],
   };
-  const pg = (Object.hasOwn(PAGES, seg || '') && PAGES[seg || '']) || ['dashboard', 'Not found', <div className="c em"><Ic n="alert" /><p>Page not found.</p><a className="btn" href="#/">Go to dashboard</a></div>];
+  const pg = (Object.prototype.hasOwnProperty.call(PAGES, seg || '') && PAGES[seg || '']) || ['dashboard', 'Not found', <div className="c em"><Ic n="alert" /><p>Page not found.</p><a className="btn" href="#/">Go to dashboard</a></div>];
   return <Layout active={pg[0]} title={pg[1]} own={pg[3]}>{pg[2]}</Layout>;
 }
