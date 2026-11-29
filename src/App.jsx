@@ -8,7 +8,7 @@ import { AddMember, RenewMember, EditMember } from './pages/MemberForms.jsx';
 import { Shifts, Plans } from './pages/ShiftsPlans.jsx';
 import Payments from './pages/Payments.jsx';
 import { Password, Settings } from './pages/Account.jsx';
-import { Ic, Sprite } from './ui.jsx';
+import { Ic } from './ui.jsx';
 
 export default function App() {
   const s = useS(), r = useRoute();
@@ -16,7 +16,7 @@ export default function App() {
   if (!s.ready) return <div className="lgn"><div className="mu" style={{ margin: 'auto' }}>Loading…</div></div>;
   if (!s.session || !s.profile) return <Login />;
   const [, seg, id] = r.path.split('/'); const q = r.q;
-  const pg = {
+  const PAGES = {
     '': ['dashboard', null, <Dashboard />],
     members: ['members', null, <Members key="members" p="members" q={q} />],
     due: ['due', null, <Members key="due" p="due" q={q} />],
@@ -25,6 +25,7 @@ export default function App() {
     edit: ['edit', 'Edit member', <EditMember id={id} />, true],
     shifts: ['shifts', null, <Shifts />, true], plans: ['plans', null, <Plans />, true], payments: ['payments', 'Payment History', <Payments />, true],
     password: ['password', null, <Password />, true], settings: ['settings', null, <Settings />],
-  }[seg || ''] || ['dashboard', 'Not found', <div className="c em"><Ic n="alert" /><p>Page not found.</p><a className="btn" href="#/">Go to dashboard</a></div>];
+  };
+  const pg = (Object.hasOwn(PAGES, seg || '') && PAGES[seg || '']) || ['dashboard', 'Not found', <div className="c em"><Ic n="alert" /><p>Page not found.</p><a className="btn" href="#/">Go to dashboard</a></div>];
   return <Layout active={pg[0]} title={pg[1]} own={pg[3]}>{pg[2]}</Layout>;
 }

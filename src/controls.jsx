@@ -24,7 +24,7 @@ export function Select({ value, onChange, options, placeholder = 'Select', name,
   const close = () => setOpen(false);
   const show = () => { setPos(anchorVars(trg.current)); setOpen(true); };
   useOverlay(open, close);
-  useEffect(() => { if (open) { setHi(Math.max(0, options.findIndex(o => String(o.value) === String(value)))); document.body.classList.add('nsc'); return () => document.body.classList.remove('nsc'); } }, [open]);
+  useEffect(() => { if (open) { setHi(Math.max(0, options.findIndex(o => String(o.value) === String(value)))); return lockScroll(); } }, [open]);
   useEffect(() => { if (!open) return; const f = () => setPos(anchorVars(trg.current)); addEventListener('resize', f); return () => removeEventListener('resize', f); }, [open]);
   useEffect(() => { if (open) (lst.current?.querySelector('.hi') || lst.current?.querySelector('.on'))?.scrollIntoView({ block: 'nearest' }); }, [open, hi]);
   const pick = o => { onChange?.(o.value); close(); };
@@ -59,14 +59,13 @@ export function DateField({ value, onChange, min, max, name, required, label, pl
   const [vy, setVy] = useState(base[0]), [vm, setVm] = useState(base[1] - 1);
   const close = () => setOpen(false); useOverlay(open, close);
   const show = () => { setPos(anchorVars(trg.current)); setOpen(true); };
-  useEffect(() => { if (open) { const b = value ? value.split('-').map(Number) : [new Date().getFullYear(), new Date().getMonth() + 1]; setVy(b[0]); setVm(b[1] - 1); document.body.classList.add('nsc'); return () => document.body.classList.remove('nsc'); } }, [open]);
+  useEffect(() => { if (open) { const b = value ? value.split('-').map(Number) : [new Date().getFullYear(), new Date().getMonth() + 1]; setVy(b[0]); setVm(b[1] - 1); return lockScroll(); } }, [open]);
   useEffect(() => { if (!open) return; const f = () => setPos(anchorVars(trg.current)); addEventListener('resize', f); return () => removeEventListener('resize', f); }, [open]);
   const t = new Date(), today = ymd(t.getFullYear(), t.getMonth(), t.getDate());
   const first = new Date(vy, vm, 1).getDay(), dim = new Date(vy, vm + 1, 0).getDate(), cells = [...Array(first).fill(null), ...Array.from({ length: dim }, (_, i) => i + 1)];
   const mv = n => { let m = vm + n, y = vy; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } setVm(m); setVy(y); };
   const bad = s => (min && s < min) || (max && s > max);
   const pick = s => { if (bad(s)) return; onChange?.(s); close(); };
-  const years = []; for (let y = t.getFullYear() + 3; y >= t.getFullYear() - 12; y--) years.push({ value: y, label: String(y) });
   return <div className={`dd dp${open ? ' open' : ''}`} ref={box}>
     {name && <input type="hidden" name={name} value={value || ''} />}
     {required && <input className="dd-req" tabIndex={-1} aria-hidden="true" required value={value || ''} onChange={() => {}} />}
@@ -95,12 +94,13 @@ export function TimeField({ value, onChange, name, label }) {
 
 /* ---------------- Confirm popup: await ask({...}) -> true / false ---------------- */
 let CQ = null; const cs = new Set(); const setC = v => { CQ = v; cs.forEach(f => f()); };
-export const ask = o => new Promise(res => setC({ ...o, res }));
+/* a new popup first answers the old one with "no", so an awaiting caller is never left hanging */
+export const ask = o => new Promise(res => { if (CQ) CQ.res(false); setC({ ...o, res }); });
 export function ConfirmHost() {
   const c = useSyncExternalStore(cb => { cs.add(cb); return () => cs.delete(cb); }, () => CQ);
   const done = v => { if (!c) return; const r = c.res; setC(null); r(v); };
   useOverlay(!!c, () => { if (CQ) { const r = CQ.res; CQ = null; cs.forEach(f => f()); r(false); } });
-  useEffect(() => { document.body.classList.toggle('nsc', !!c); }, [c]);
+  useEffect(() => (c ? lockScroll() : undefined), [!!c]);
   if (!c) return null;
   return <div className="cfm" role="alertdialog" aria-modal="true" aria-label={c.title}><div className="cfm-bk" onClick={() => done(false)} /><div className="cfm-p">
     <span className={`cfm-i${c.danger ? ' d' : ''}`}><Ic n={c.icon || (c.danger ? 'trash' : 'info')} /></span>
