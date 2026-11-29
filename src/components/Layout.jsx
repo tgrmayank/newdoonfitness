@@ -7,6 +7,7 @@ import { useS, toast, signOut, syncNow } from '../lib/store.js';
 import { initial } from '../lib/util.js';
 import { Lightbox, MemberView, PlanHistory, ExpiredPopup } from './Overlays.jsx';
 import { ActionBar } from './ActionBar.jsx';
+import { useSwipeNav } from '../lib/swipe.js';
 
 const NAV = [['dashboard', 'Dashboard', 'dash', '/'], ['members', 'Members', 'users', '/members'], ['add', 'Add Member', 'userplus', '/add-member'], ['due', 'Due & Expired', 'clock', '/due'], ['shifts', 'Shifts', 'sun', '/shifts'], ['plans', 'Plans', 'tag', '/plans'], ['payments', 'Payment History', 'receipt', '/payments'], ['password', 'Password', 'lock', '/password'], ['settings', 'Settings', 'gear', '/settings']];
 export async function logout() {
@@ -30,7 +31,7 @@ export default function Layout({ active, title, own, children }) {
     }, 1800);
     return () => clearTimeout(x);
   }, []);
-  useOverlay(more, () => setMore(false)); useOverlay(thm, () => setThm(false));
+  useOverlay(more, () => setMore(false)); useOverlay(thm, () => setThm(false)); useSwipeNav(active);
   useEffect(() => { document.title = `${t} — ${gym}`; }, [t, gym]);
   useEffect(() => { const f = e => { if (e.key === 'Escape') { setMore(false); setThm(false); } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
   useEffect(() => { if (!s.flash) return; const id = s.flash.id; const x = setTimeout(() => { const el = document.getElementById('ts'); if (el) { el.style.transition = 'opacity .3s'; el.style.opacity = '0'; } }, 3800); return () => clearTimeout(x); }, [s.flash]);
