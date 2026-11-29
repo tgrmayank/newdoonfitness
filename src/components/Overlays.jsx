@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Ic, A, Photo, Badge, go } from '../ui.jsx';
+import { Ic, A, Photo, Badge, Empty, go } from '../ui.jsx';
 import { useOverlay, leaveTo } from '../lib/nav.js';
+import { ActionBar } from './ActionBar.jsx';
 import { useS, getS } from '../lib/store.js';
 import { enrich, details } from '../lib/derive.js';
 import { wa, tel, msgExpiry, inr, fmtD, daysLeft, statusFor, today, diffDays } from '../lib/util.js';
@@ -30,7 +31,7 @@ export function MemberView() {
   const lt = to => e => { e.preventDefault(); leaveTo(to); };
   const gym = s.settings.gym_name || 'DOON FITNESS';
   return <div className={`sheet fs${m ? ' open' : ''}`} id="vw" role="dialog" aria-label="Member details"><div className="fp">
-    <div className="fh"><button type="button" className="ib" onClick={close} aria-label="Close"><Ic n="close" /></button><b>Member details</b></div>
+    <div className="fh"><b>Member details</b></div>
     {m && <div className={`fb vb s-${m.status}`}>
       <div className="vh"><div className={`vaw${m.photo || s.photos[m.id] ? ' has' : ''}`}><Photo m={m} cls={`big ${m.status}`} onClick={e => { const i = e.currentTarget.querySelector('img'); i && viewPhoto(i.src, m.client_name); }} /><span className="vz"><Ic n="expand" /></span></div>
         <h2>{m.client_name}</h2><div className="vc"><Badge s={m.status} /><span className="vchip">{m.member_code}</span>{m.shift_name && <span className="vchip"><Ic n="sun" />{m.shift_name}</span>}</div></div>
@@ -44,7 +45,7 @@ export function MemberView() {
       {d.x.pct != null && <div className="vp"><div className="vl"><b>Membership validity</b><span>{d.x.pct}% used</span></div><div className="vbar"><i style={{ width: d.x.pct + '%' }} /></div><div className="vd2"><span>Start: {d.x.start}</span><span>End: {d.x.end}</span></div></div>}
       <div className="vg">{d.sections.map(([t, ic, rows]) => <section className="vsec" key={t}><div className="vt"><Ic n={ic} />{t}</div>
         {rows.map(([k, v]) => <div key={k} className={`vr${k === 'Status' || k === 'Time left' ? ' hi' : ''}`}><span>{k}</span><b>{(k === 'Phone' || k === 'Alternate phone') && /\d{6,}/.test(v) ? <a href={tel(v)}>{v}</a> : v}</b></div>)}</section>)}</div>
-    </div>}</div></div>;
+    </div>}<ActionBar inline onBack={close}>{m && <a className="btn" href={`#/renew/${m.id}`} onClick={lt(`/renew/${m.id}`)}><Ic n="refresh" />Renew</a>}</ActionBar></div></div>;
 }
 
 export function PlanHistory() {
@@ -55,13 +56,13 @@ export function PlanHistory() {
   }) : [];
   const row = (k, v) => <div key={k}><span>{k}</span><b>{v}</b></div>;
   return <div className={`sheet fs${m ? ' open' : ''}`} id="pw" role="dialog" aria-label="Plan history"><div className="fp">
-    <div className="fh"><button type="button" className="ib" onClick={close} aria-label="Close"><Ic n="close" /></button><b>Plan history</b></div>
+    <div className="fh"><b>Plan history</b></div>
     <div className="fb"><h2>{m?.client_name}</h2>
-      {!rows.length ? <div className="mu">No plan history yet.</div> : <div className="hl">
+      {!rows.length ? <Empty kind="history" compact title="No plan history yet" text="Plans taken by this member will be listed here." /> : <div className="hl">
         <div className="he sm">{row('Total plans taken', rows.length)}{row('Total amount paid', inr(rows.reduce((a, r) => a + Number(r.amount), 0)))}</div>
         {rows.map((r, i) => <div key={r.id} className={`he${r.cur ? ' cur' : ''}`}><div className="t"><span>Plan {rows.length - i}: {r.plan_name}</span><em>{r.cur ? 'Current' : 'Past'}</em></div>
           {row('Amount', inr(r.amount))}{row('Duration', r.duration_days + ' days')}{row('Start date', fmtD(r.start_date))}{row('End date', fmtD(r.expiry_date))}{row('Status', r.left)}{row('Payment mode', r.pay ? r.pay.payment_method.toUpperCase() : '-')}{row('Paid on', r.pay ? fmtD(r.pay.paid_at) : '-')}{r.pay?.payment_note && row('Note', r.pay.payment_note)}</div>)}</div>}
-    </div></div></div>;
+    </div><ActionBar inline onBack={close} /></div></div>;
 }
 
 /* popup with expired members, once per login session (Settings > Expired members popup) */

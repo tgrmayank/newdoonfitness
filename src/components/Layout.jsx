@@ -6,6 +6,7 @@ import { perm, requestPerm, notify, isStandalone, supported } from '../lib/notif
 import { useS, toast, signOut, syncNow } from '../lib/store.js';
 import { initial } from '../lib/util.js';
 import { Lightbox, MemberView, PlanHistory, ExpiredPopup } from './Overlays.jsx';
+import { ActionBar } from './ActionBar.jsx';
 
 const NAV = [['dashboard', 'Dashboard', 'dash', '/'], ['members', 'Members', 'users', '/members'], ['add', 'Add Member', 'userplus', '/add-member'], ['due', 'Due & Expired', 'clock', '/due'], ['shifts', 'Shifts', 'sun', '/shifts'], ['plans', 'Plans', 'tag', '/plans'], ['payments', 'Payment History', 'receipt', '/payments'], ['password', 'Password', 'lock', '/password'], ['settings', 'Settings', 'gear', '/settings']];
 export async function logout() {
@@ -14,7 +15,7 @@ export async function logout() {
   await signOut();
 }
 
-export default function Layout({ active, title, children }) {
+export default function Layout({ active, title, own, children }) {
   const s = useS(), th = useTheme(); const [more, setMore] = useState(false), [thm, setThm] = useState(false);
   const gym = s.settings.gym_name || 'DOON FITNESS', me = s.profile?.full_name || s.profile?.username || '', role = s.profile?.role || '';
   const t = title || (active === 'dashboard' ? gym : NAV.find(n => n[0] === active)?.[1]);
@@ -44,9 +45,10 @@ export default function Layout({ active, title, children }) {
     <div className="wrap">
       {(!s.online || s.pending > 0 || s.authLost) && <div className={`net${s.online ? ' on' : ''}`} role="status" onClick={() => s.online && syncNow()}>
         <Ic n={s.online ? 'refresh' : 'wifioff'} />{s.authLost ? 'Session expired — log in again to sync' : !s.online ? `Offline — changes are saved here${s.pending ? ` (${s.pending} waiting)` : ''}` : s.syncing ? 'Syncing…' : `${s.pending} change(s) waiting — tap to sync`}</div>}
-      <header className="hd"><div className="hl2">{showBack && <button className="ib bkb" type="button" onClick={() => back(moreOn ? '/settings' : '/members')} aria-label="Back"><Ic n="back" /></button>}<div><h1>{t}</h1><div className="sub">{date}<span className="only-d"> · {me}</span></div></div>
-        <div className="acts"><button className="ib only-m dm" type="button" onClick={toggleDark} aria-label="Toggle dark mode"><Ic n="moon" /></button><A className="btn only-d" to="/add-member"><Ic n="plus" />Add member</A></div></header>
+      <header className="hd"><div className="hl2"><div><h1>{t}</h1><div className="sub">{date}<span className="only-d"> · {me}</span></div></div></div>
+        <div className="acts"><A className="btn only-d" to="/add-member"><Ic n="plus" />Add member</A></div></header>
       <main>{s.flash && <div className={`ts ${s.flash.type === 'err' ? 'err' : ''}`} id="ts" key={s.flash.id} role="status">{s.flash.msg}</div>}{children}</main></div>
+    {showBack && !own && <ActionBar fallback={moreOn ? '/settings' : '/members'} />}
     <MemberView /><PlanHistory /><Lightbox /><ExpiredPopup /><ConfirmHost />
     <nav className="bn" aria-label="Main">
       <A to="/" className={active === 'dashboard' ? 'on' : ''} aria-label="Home"><Ic n="home" /><span className="l">Home</span></A>
