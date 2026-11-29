@@ -1,14 +1,15 @@
-/* Swipe left / right to move between the main pages (like other mobile apps).
-   Order: Dashboard > Members > Due > Shifts > Plans > Payments > Password > Settings.
-   Not used on form pages (Add / Renew / Edit), so nothing typed is ever lost. */
+/* Swipe left / right between the three bottom-bar pages: Home > Members > Due.
+   - Uses replace, so swiping never fills the Back history.
+   - Never starts on a form field, button, tab/chip row, or anything that scrolls sideways.
+   - Not used on form pages, so nothing typed is ever lost. */
 import { useEffect } from 'react';
-import { go } from './nav.js';
+import { replace } from '../ui.jsx';
 
-const ORDER = ['dashboard', 'members', 'due', 'shifts', 'plans', 'payments', 'password', 'settings'];
-const PATH = { dashboard: '/', members: '/members', due: '/due', shifts: '/shifts', plans: '/plans', payments: '/payments', password: '/password', settings: '/settings' };
-const FIELD = 'input,textarea,select,[contenteditable="true"],[role="listbox"],[role="slider"],.dd,.dp,.tf';
+const ORDER = ['dashboard', 'members', 'due'];
+const PATH = { dashboard: '/', members: '/members', due: '/due' };
+const FIELD = 'input,textarea,select,button,label,[role="tab"],[role="tablist"],[role="listbox"],[role="slider"],[contenteditable="true"],[data-noswipe],.dd,.dp,.tf,.tabs,.tb,.chips,.seg,.flt,.ph-quick';
 
-/* true when the touch started on something that scrolls sideways or is a form field */
+/* true when the touch started on something that must keep its own horizontal gesture */
 function blocked(el) {
   for (let n = el; n && n !== document.body; n = n.parentElement) {
     if (n.matches?.(FIELD)) return true;
@@ -16,7 +17,7 @@ function blocked(el) {
   }
   return false;
 }
-const overlayOpen = () => document.body.classList.contains('nsc') || !!document.querySelector('.sheet.open,.cfm,.xpo,.lbx.open');
+const overlayOpen = () => document.body.classList.contains('nsc') || !!document.querySelector('.sheet.open,.cfm,.xpo,.lbx.open,.fs');
 
 export function useSwipeNav(active) {
   useEffect(() => {
@@ -33,12 +34,12 @@ export function useSwipeNav(active) {
     const end = e => {
       if (!on) return; on = false;
       const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
-      if (Date.now() - t0 > 700 || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.55) return;
+      if (Date.now() - t0 > 700 || Math.abs(dx) < 80 || Math.abs(dy) > Math.abs(dx) * 0.5) return;
       if (String(getSelection() || '')) return;
       if (overlayOpen()) return;
       const next = ORDER[i + (dx < 0 ? 1 : -1)]; if (!next) return;
       const m = document.querySelector('main'); if (m) { m.dataset.sw = dx < 0 ? 'l' : 'r'; setTimeout(() => { delete m.dataset.sw; }, 320); }
-      go(PATH[next]);
+      replace(PATH[next]);
     };
     const cancel = () => { on = false; };
     document.addEventListener('touchstart', start, { passive: true });
