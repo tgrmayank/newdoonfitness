@@ -5,6 +5,7 @@ import { useS, toast, isOwner, addMember, renewMember, editMember, changePlan, d
 import { enrich } from '../lib/derive.js';
 import { today, addDays, renewStart, inr, fmtD, fmtDTY, lefttxt } from '../lib/util.js';
 import { viewPhoto } from '../components/Overlays.jsx';
+import { ActionBar } from '../components/ActionBar.jsx';
 
 function PhotoField({ member, file, setFile, rm, setRm }) {
   const [prev, setPrev] = useState('');
@@ -16,24 +17,47 @@ function PhotoField({ member, file, setFile, rm, setRm }) {
 }
 const Preview = ({ plan, start, exp }) => { if (!plan || !start) return null; const b = exp ? renewStart(exp, start) : start; return <div className="pv"><Ic n="calendar-check" />{inr(plan.amount)} · membership ends {fmtD(addDays(b, plan.duration_days - 1))}</div>; };
 
+const STEPS = [['Who is joining?', 'Name and phone are enough to start.'], ['Choose the membership', 'Pick a plan, a shift and the start date.'], ['Payment and photo', 'Check the details, then save.']];
+/* Add member: three short steps, each fits one screen, so nothing needs scrolling. */
 export function AddMember() {
-  const s = useS(); const [plan, setPlan] = useState(''), [start, setStart] = useState(today()), [pm, setPm] = useState('cash'), [file, setFile] = useState(null), [busy, setBusy] = useState(false);
-  const submit = async e => {
-    e.preventDefault(); if (busy) return; const f = new FormData(e.target); setBusy(true);
-    try { await addMember({ name: f.get('name'), phone: f.get('phone'), alt: f.get('alt'), idn: f.get('idn'), planId: plan, shiftId: f.get('shift'), start, pm, photo: file }); toast('Member added successfully.'); replace('/members'); }
+  const s = useS();
+  const [step, setStep] = useState(0), [d, setD] = useState({ name: '', phone: '', alt: '', idn: '', shift: '' });
+  const [plan, setPlan] = useState(''), [start, setStart] = useState(today()), [pm, setPm] = useState('cash'), [file, setFile] = useState(null), [busy, setBusy] = useState(false);
+  const set = k => e => setD({ ...d, [k]: e.target.value });
+  const pl = s.plans.find(p => p.id === plan), sh = s.shifts.find(x => x.id === d.shift);
+  const to = n => { setStep(n); scrollTo(0, 0); };
+  const next = async () => {
+    if (busy) return;
+    if (step === 0) { if (!d.name.trim()) return toast('Please enter the member name.', 'err'); if (!d.phone.trim()) return toast('Please enter the phone number.', 'err'); return to(1); }
+    if (step === 1) { if (!pl) return toast('Please choose a plan.', 'err'); if (!start) return toast('Please choose the start date.', 'err'); return to(2); }
+    setBusy(true);
+    try { await addMember({ name: d.name, phone: d.phone, alt: d.alt, idn: d.idn, planId: plan, shiftId: d.shift, start, pm, photo: file }); toast('Member added successfully.'); replace('/members'); }
     catch (x) { toast(x.message, 'err'); setBusy(false); }
   };
-  return <form className="c sv" onSubmit={submit}>
-    <div className="sec">Member details</div><PhotoField file={file} setFile={setFile} />
-    <div className="fg"><Field label="Full name *" name="name" required autoComplete="off" /><Field label="Phone *" name="phone" type="tel" required inputMode="tel" /><Field label="Alternate phone" name="alt" type="tel" inputMode="tel" /><Field label="ID number" name="idn" /></div>
-    <div className="sec" style={{ marginTop: 22 }}>Membership</div>
-    <div className="fg"><label>Plan *<PlanSelect plans={s.plans} value={plan} onChange={setPlan} /></label><label>Shift<ShiftSelect shifts={s.shifts} name="shift" defaultValue="" /></label><label>Start date *<DateField required value={start} onChange={setStart} /></label></div>
-    <div className="sec" style={{ margin: '22px 0 10px' }}>Payment method</div><PayGroup value={pm} onChange={setPm} />
-    <Preview plan={s.plans.find(p => p.id === plan)} start={start} />
-    <div className="fa"><button className="btn" disabled={busy}><Ic n="check" />{busy ? 'Saving…' : 'Save member & record payment'}</button></div></form>;
+  const ends = pl && start ? fmtD(addDays(start, pl.duration_days - 1)) : '';
+  return <form className="sv am" onSubmit={e => { e.preventDefault(); next(); }} noValidate>
+    <div className="am-pg" aria-hidden="true">{STEPS.map((_, k) => <i key={k} className={k <= step ? 'on' : ''} />)}</div>
+    <div className="am-st"><small>Step {step + 1} of {STEPS.length}</small><h2>{STEPS[step][0]}</h2><p>{STEPS[step][1]}</p></div>
+    {step === 0 && <div className="am-f" key="s0">
+      <Field label="Full name *" value={d.name} onChange={set('name')} autoComplete="off" enterKeyHint="next" />
+      <Field label="Phone number *" type="tel" inputMode="tel" value={d.phone} onChange={set('phone')} enterKeyHint="next" />
+      <Field label="Alternate phone (optional)" type="tel" inputMode="tel" value={d.alt} onChange={set('alt')} enterKeyHint="next" />
+      <Field label="ID number (optional)" value={d.idn} onChange={set('idn')} enterKeyHint="done" /></div>}
+    {step === 1 && <div className="am-f" key="s1">
+      <label>Plan *<PlanSelect plans={s.plans} value={plan} onChange={setPlan} /></label>
+      <label>Shift (optional)<ShiftSelect shifts={s.shifts} value={d.shift} onChange={v => setD({ ...d, shift: v })} /></label>
+      <label>Start date *<DateField required value={start} onChange={setStart} /></label>
+      {pl && <div className="pv"><Ic n="calendar-check" />{inr(pl.amount)} · membership ends {ends}</div>}</div>}
+    {step === 2 && <div className="am-f" key="s2">
+      <div className="am-sum">{[['Name', d.name.trim()], ['Phone', d.phone.trim()], ['Plan', pl ? `${pl.plan_name} · ${pl.duration_days} days` : ''], ['Shift', sh ? sh.shift_name : 'No shift'], ['Ends on', ends], ['Amount', pl ? inr(pl.amount) : '']].map(([k, v]) => <div key={k}><span>{k}</span><b>{v || '-'}</b></div>)}</div>
+      <div><div className="am-lb">How did they pay?</div><PayGroup value={pm} onChange={setPm} /></div>
+      <PhotoField file={file} setFile={setFile} /></div>}
+    <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+    <ActionBar backLabel={step ? 'Back' : 'Cancel'} backIcon={step ? 'back' : 'close'} onBack={() => step ? to(step - 1) : back('/members')}>
+      <button type="button" className="btn" disabled={busy} onClick={next}>{step < 2 ? <>Next<Ic n="chev-r" /></> : <><Ic n="check" />{busy ? 'Saving…' : 'Save member'}</>}</button></ActionBar></form>;
 }
 
-const NotFound = () => <Empty icon="alert" text="Member not found."><BackBtn className="btn" to="/members"><Ic n="back" />Back to members</BackBtn></Empty>;
+const NotFound = () => <><Empty kind="search" title="Member not found" text="This member may have been deleted." /><ActionBar fallback="/members" /></>;
 const Head = ({ m, sub }) => <div className="c"><div className="mh"><Photo m={m} cls={m.status} onClick={e => { const i = e.currentTarget.querySelector('img'); i && viewPhoto(i.src, m.client_name); }} /><div className="mn"><b>{m.client_name}</b>{sub}</div><Badge s={m.status} /></div></div>;
 
 export function RenewMember({ id }) {
@@ -45,13 +69,13 @@ export function RenewMember({ id }) {
     catch (x) { toast(x.message, 'err'); setBusy(false); }
   };
   return <><Head m={m} sub={<><span className="mu">{m.phone} · {m.shift_name || 'No shift'}</span><span className="mu">Expiry {fmtD(m.plan_expiry_date)}</span></>} />
-    <form className="c sv" onSubmit={submit}>
+    <form className="c sv" id="rn-form" onSubmit={submit}>
       <div className="fg"><label>Plan<PlanSelect plans={s.plans} value={plan} onChange={setPlan} /></label>
         {!auto && <label>Fee paid on<DateField required value={fee} max={today()} onChange={setFee} /></label>}<Field label="Note (optional)" name="note" /></div>
       <div className="mu" style={{ marginTop: 10 }}>{auto ? `New plan starts on ${fmtD(sd)} (set automatically).` : 'Select the day the member paid the fee. If the current plan is still running that day, the new plan starts right after it ends.'}</div>
       <div className="sec" style={{ margin: '22px 0 10px' }}>Payment method</div><PayGroup value={pm} onChange={setPm} />
       <Preview plan={s.plans.find(p => p.id === plan)} start={auto ? today() : fee} exp={m.plan_expiry_date} />
-      <div className="fa"><button className="btn" disabled={busy}><Ic n="check" />Confirm renewal</button><BackBtn to="/members"><Ic n="close" />Cancel</BackBtn></div></form></>;
+      </form><ActionBar fallback="/members"><button className="btn" form="rn-form" disabled={busy}><Ic n="check" />Confirm renewal</button></ActionBar></>;
 }
 
 export function EditMember({ id }) {
@@ -66,12 +90,12 @@ export function EditMember({ id }) {
     try { const exp = await changePlan({ mid: id, planId: plan, start, pay, pm, pamt: f.get('pamt') }); toast('Plan changed. Active until ' + fmtD(exp) + '.'); back('/members'); } catch (x) { toast(x.message, 'err'); } };
   const del = async () => { if (!(await ask({ title: 'Delete this member?', text: 'Their payments and plan history will also be deleted. This cannot be undone.', yes: 'Delete', danger: true }))) return; try { await deleteMember(id); toast('Member deleted.'); replace('/members'); } catch (x) { toast(x.message, 'err'); } };
   return <><Head m={m} sub={<><span className="mu">{m.member_code}</span><span className="mu">{m.plan_name || 'No plan'} · {lefttxt(m.days, m.plan_expiry_date)}</span></>} />
-    <form className="c sv" onSubmit={save}><h3>Member details</h3>
+    <form className="c sv" id="ed-form" onSubmit={save}><h3>Member details</h3>
       <PhotoField member={raw} file={file} setFile={setFile} rm={rm} setRm={setRm} />
       <div className="fg"><Field label="Full name *" name="name" defaultValue={raw.client_name} required /><Field label="Phone *" name="phone" type="tel" defaultValue={raw.phone} required inputMode="tel" /><Field label="Alternate phone" name="alt" type="tel" defaultValue={raw.alternate_phone || ''} inputMode="tel" /><Field label="ID number" name="idn" defaultValue={raw.id_number || ''} />
         <label>Shift<ShiftSelect shifts={s.shifts} name="shift" defaultValue={raw.shift_id || ''} /></label>
         <label>Status<Select label="Member status" icon="user" value={inactive ? 'inactive' : 'on'} onChange={v => setInactive(v === 'inactive')} options={[{ value: 'on', label: 'Active', sub: 'Follows plan dates' }, { value: 'inactive', label: 'Inactive', sub: 'Paused member' }]} /></label></div>
-      <div className="fa"><button className="btn" disabled={busy}><Ic n="check" />Save changes</button><BackBtn to="/members"><Ic n="close" />Cancel</BackBtn></div></form>
+      </form>
     <form className="c sv" onSubmit={plan2}><h3>Change plan</h3>
       <div className="fg"><label>New plan<PlanSelect plans={s.plans} value={plan} onChange={setPlan} /></label><label>Start date<DateField required value={start} onChange={setStart} /></label></div>
       <Preview plan={s.plans.find(p => p.id === plan)} start={start} />
@@ -79,5 +103,6 @@ export function EditMember({ id }) {
       <PayGroup value={pm} onChange={setPm} /><div className="fg" style={{ marginTop: 12 }}><Field label="Amount received (blank = plan price)" name="pamt" type="number" min="0" step="0.01" inputMode="decimal" /></div>
       <div className="fa"><button className="btn"><Ic n="refresh" />Update plan</button></div></form>
     <div className="c"><h3>Recent payments</h3>{hist.map(r => <div className="rw" key={r.id}><div className="av"><Ic n="receipt" /></div><div className="mn"><b>{r.payment_note || 'Payment'}</b><span className="mu">{r.payment_method.toUpperCase()} · {fmtDTY(r.paid_at)}</span></div><span className="amt">{inr(r.amount)}</span></div>)}{!hist.length && <p className="mu">No payments recorded.</p>}</div>
-    {isOwner() && <div className="c"><h3>Delete member</h3><p className="mu" style={{ marginBottom: 12 }}>Removes this member with all payments and plan history. To keep records, set Status to Inactive instead.</p><button type="button" className="btn r" onClick={del}><Ic n="trash" />Delete member</button></div>}</>;
+    {isOwner() && <div className="c"><h3>Delete member</h3><p className="mu" style={{ marginBottom: 12 }}>Removes this member with all payments and plan history. To keep records, set Status to Inactive instead.</p><button type="button" className="btn r" onClick={del}><Ic n="trash" />Delete member</button></div>}
+    <ActionBar fallback="/members"><button className="btn" form="ed-form" disabled={busy}><Ic n="check" />Save changes</button></ActionBar></>;
 }

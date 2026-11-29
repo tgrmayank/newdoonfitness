@@ -4,6 +4,7 @@ import { useS, toast, isOwner, saveSettings, toggleSetting, changePassword, inst
 import { initial } from '../lib/util.js';
 import { supported, perm, requestPerm, notify, prefOn, setPrefOn, isIOS, isStandalone } from '../lib/notify.js';
 import { logout } from '../components/Layout.jsx';
+import { ActionBar } from '../components/ActionBar.jsx';
 
 export function Password() {
   const s = useS(); const [o, setO] = useState(''), [n, setN] = useState(''), [c, setC] = useState(''), [sh, setSh] = useState({}), [busy, setBusy] = useState(false);
@@ -13,13 +14,14 @@ export function Password() {
   const submit = async e => { e.preventDefault(); setBusy(true); try { await changePassword(o, n); toast('Password changed.'); setO(''); setN(''); setC(''); } catch (x) { toast(x.message, 'err'); } setBusy(false); };
   const pw = (id, label, val, set, ac) => <label>{label}<span className="pw"><input type={sh[id] ? 'text' : 'password'} value={val} onChange={e => set(e.target.value)} required autoComplete={ac} /><button type="button" aria-label={sh[id] ? 'Hide password' : 'Show password'} onClick={() => setSh({ ...sh, [id]: !sh[id] })}><Ic n={sh[id] ? 'eyeoff' : 'eye'} /></button></span></label>;
   return <div className="pwp"><div className="c pwh"><div className="pwi"><Ic n="lock" /></div><div className="mn"><b>Keep your account secure</b><span className="mu">Signed in as {s.profile.full_name || s.profile.username} · {s.profile.role}</span></div></div>
-    <form className="c sv pwf" onSubmit={submit} autoComplete="off"><h3>Change password</h3><div className="pwg">
+    <form className="c sv pwf" id="pw-form" onSubmit={submit} autoComplete="off"><h3>Change password</h3><div className="pwg">
       {pw('o', 'Current password', o, setO, 'current-password')}{pw('n', 'New password', n, setN, 'new-password')}
       <div className="pwm" aria-live="polite"><div className={'pbar' + (n ? ' s' + lv : '')}><i /><i /><i /><i /></div><span className={n ? 's' + lv : ''}>{n ? L[lv - 1] + ' password' : 'Enter a new password'}</span></div>
       <ul className="pwr">{[['len', 'At least 8 characters'], ['case', 'Upper and lower case letters'], ['num', 'At least one number'], ['sym', 'One symbol (! @ # $ %)']].map(([k, t]) => <li key={k} className={r[k] ? 'ok' : ''}><Ic n={r[k] ? 'check-c' : 'info'} />{t}</li>)}</ul>
       {pw('c', 'Confirm new password', c, setC, 'new-password')}
       <div className={'pmt' + (c ? (same ? ' ok' : ' no') : '')} aria-live="polite">{c ? (same ? (n === o ? 'New password must be different from the current one' : 'Passwords match') : 'Passwords do not match yet') : ''}</div></div>
-      <div className="fa"><button className="btn" disabled={busy || !(o && r.len && same && diff)}><Ic n="lock" />Update password</button></div></form>
+      </form>
+    <ActionBar fallback="/settings"><button className="btn" form="pw-form" disabled={busy || !(o && r.len && same && diff)}><Ic n="lock" />Update password</button></ActionBar>
     <div className="c pwt"><h3>Safety tips</h3><ul>{['Use 12 or more characters. A short sentence works well.', 'Do not reuse a password from another app or website.', 'Never share it. Staff should have their own login.', 'Change it right away if you think someone else knows it.'].map(t => <li key={t}><Ic n="check" /><span>{t}</span></li>)}</ul></div></div>;
 }
 

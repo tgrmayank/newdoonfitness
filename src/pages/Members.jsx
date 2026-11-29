@@ -1,5 +1,5 @@
 import { useMemo, useState, useDeferredValue } from 'react';
-import { Ic, A, Photo, Badge, go } from '../ui.jsx';
+import { Ic, A, Photo, Badge, Empty, go } from '../ui.jsx';
 import { useS } from '../lib/store.js';
 import { enrich } from '../lib/derive.js';
 import { Select } from '../controls.jsx';
@@ -31,7 +31,9 @@ export default function Members({ p, q }) {
       <div className="ac3"><button type="button" className="btn o s" onClick={() => viewPlans(m.id)}><Ic n="clock" />Plans</button>
         {p === 'due' ? <A className="btn g s" to={`/renew/${m.id}`}><Ic n="refresh" />Renew</A> : <A className="btn o s" to={`/edit/${m.id}`}><Ic n="edit" />Edit</A>}
         <button type="button" className="btn s" onClick={() => viewMember(m.id)}><Ic n="user" />View</button></div></article>)}</div>
-      : <div className="c em"><Ic n="users" /><p>{qs || stv || sh ? 'No members match these filters.' : p === 'due' ? 'No due or expired memberships. Nice!' : 'No members yet.'}</p>{p === 'members' && !qs && !stv && <A className="btn" to="/add-member"><Ic n="plus" />Add member</A>}</div>}
+      : (qs || stv || sh) ? <Empty kind="search" title="No members found" text="Try a different name, phone number or filter." />
+      : p === 'due' ? <Empty kind="clear" title="Everyone is on track" text="No memberships are due or expired right now. They will appear here as soon as any are." />
+      : <Empty kind="members" title="No members yet" text="Add your first member. Plans, payments and renewals are tracked here."><A className="btn" to="/add-member"><Ic n="plus" />Add member</A></Empty>}
     {rows.length > lim && <div style={{ textAlign: 'center', margin: '18px 0' }}><button className="btn o" onClick={() => setLim(lim + 40)}>Show more members</button></div>}
   </>;
 }

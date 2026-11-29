@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Ic } from '../ui.jsx';
+import { Ic, Empty } from '../ui.jsx';
+import { ActionBar } from '../components/ActionBar.jsx';
 import { useS } from '../lib/store.js';
 import { Select, DateField } from '../controls.jsx';
 import { inr, fmtDTY, wa, tel, ymd, addDays, initial } from '../lib/util.js';
@@ -30,7 +31,7 @@ export default function Payments() {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = `payment-history-${t}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
   return <div className="ph-wrap">
-    <div className="ph-head"><div><h2 style={{ margin: 0 }}>Payment History</h2><p>Complete collection ledger · search, filter, review and export payment records.</p></div><div className="ph-actions"><button className="btn o" onClick={exportCsv}><Ic n="download" />Export CSV</button></div></div>
+    <div className="ph-head"><div><h2 style={{ margin: 0 }}>Payment History</h2><p>Complete collection ledger · search, filter, review and export payment records.</p></div></div>
     <div className="ph-stats">
       <div className="c ph-stat"><small>Matching transactions</small><strong>{rows.length.toLocaleString('en-IN')}</strong><em>{sm.pd} paid · {sm.pn} pending</em></div>
       <div className="c ph-stat"><small>Collected in results</small><strong>{inr(sm.col)}</strong><em>Paid transactions only</em></div>
@@ -54,7 +55,8 @@ export default function Payments() {
       {r.payment_note && <div className="ph-note"><strong>Payment note:</strong> {r.payment_note}</div>}
       <div className="ph-foot"><div className="ph-badges"><span className="ph-pill">{MLBL[r.payment_method]}</span></div>
         <div className="ph-actions">{ph && <a className="btn o s" href={tel(ph)}><Ic n="phone" />Call payer</a>}{ph && <a className="btn o s" target="_blank" rel="noopener noreferrer" href={wa(ph, `Hello ${name || 'there'}, regarding your payment receipt #${r.receipt || ''} of ${inr(r.amount)}.`)}><Ic n="chat" />WhatsApp</a>}</div></div></article>; })}</div>
-      : <div className="c ph-empty"><Ic n="receipt" /><b>No payment records found</b><p className="mu">Try changing your search, date range, method or status filters.</p></div>}
+      : (f.q || f.method || f.status || f.from || f.to) ? <Empty kind="search" title="No payments found" text="Try changing the search, dates, method or status." /> : <Empty kind="payments" title="No payments yet" text="Payments will be listed here after you add or renew a member." />}
     {rows.length > lim && <div className="ph-pager"><span /><button className="btn" onClick={() => setLim(lim + 50)}>Next records <Ic n="chev-d" /></button></div>}
+    <ActionBar fallback="/settings"><button type="button" className="btn" onClick={exportCsv}><Ic n="download" />Export CSV</button></ActionBar>
   </div>;
 }
