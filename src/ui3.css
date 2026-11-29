@@ -78,3 +78,58 @@ body.has-ab .wrap{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .emx p{margin:0 0 18px;max-width:290px;color:var(--mu);font-size:14.5px;line-height:1.5}
 .emx h3:last-child,.emx p:last-child{margin-bottom:0}
 .emx .btn{margin-top:2px}
+
+/* ---------- dropdown / calendar: list + backdrop live on <body> ---------- */
+/* phone: bottom sheet (rules in ui2.css). desktop: small list under the button, with an invisible backdrop
+   so a click outside only closes the list and never reaches the sidebar or the page behind. */
+@media(min-width:900px){
+  .dd-bk{display:block;position:fixed;inset:0;z-index:90;background:transparent;animation:none}
+  .dd-l{position:fixed;z-index:91;left:var(--dd-x,0);top:var(--dd-y,auto);bottom:var(--dd-b,auto);right:auto;margin:0;min-width:var(--dd-w,200px);max-width:calc(100vw - var(--dd-x,0px) - 12px)}
+  .dd-l.dp-l{min-width:300px}
+}
+
+/* ---------- swipe between pages ---------- */
+.wrap{overflow-x:clip}
+@keyframes swl{from{opacity:.3;transform:translateX(36px)}}
+@keyframes swr{from{opacity:.3;transform:translateX(-36px)}}
+main[data-sw=l]{animation:swl .26s ease-out}
+main[data-sw=r]{animation:swr .26s ease-out}
+@media(prefers-reduced-motion:reduce){main[data-sw]{animation:none}}
+
+/* ---------- payment history ---------- */
+.ph-wrap{display:grid;gap:12px}
+.ph-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ph-stat{margin:0;padding:12px 14px!important;border-radius:14px;background:var(--cd);border:1px solid var(--bo)}
+.ph-stat small{display:block;color:var(--mu);font-size:12px;font-weight:600}
+.ph-stat strong{display:block;margin-top:4px;font-size:clamp(17px,4.6vw,24px);letter-spacing:-.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph-stat em{display:block;margin-top:2px;font-style:normal;color:var(--mu);font-size:11px}
+.ph-fc{margin:0;padding:12px}
+.ph-fc .sr{margin-bottom:10px}
+.ph-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ph-g .dd{min-width:0}
+.ph-g .dd-t{height:44px;font-size:14px}
+.ph-rs{height:44px;width:100%;justify-content:center}
+.ph-rs:disabled{opacity:.45}
+@media(min-width:900px){.ph-g{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.ph-quick{display:flex;flex-wrap:nowrap;gap:7px;overflow-x:auto;margin-top:10px;padding-bottom:2px;scrollbar-width:none}
+.ph-quick::-webkit-scrollbar{display:none}
+.ph-quick button{flex:none;border:1px solid var(--bo);background:var(--cd);color:var(--mu);font:inherit;font-size:12.5px;font-weight:700;padding:7px 13px;border-radius:99px;cursor:pointer}
+.ph-quick button.on{background:var(--pr);border-color:var(--pr);color:#fff}
+.ph-list{display:grid;gap:10px}
+.ph-card{margin:0;padding:0!important;background:var(--cd);border:1px solid var(--bo);border-radius:16px;overflow:hidden}
+.ph-card-top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 14px 11px}
+.ph-avatar{background:var(--ib);color:var(--pr)}
+.ph-muted{color:var(--mu)}
+.ph-rt{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}
+.ph-amount{font-size:19px;font-weight:800;white-space:nowrap}
+.ph-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:11px 14px 12px;border-top:1px solid var(--bo)}
+.ph-meta small{color:var(--mu)}
+@media(max-width:700px){.ph-meta{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ph-note{padding:0 14px 12px;color:var(--mu);font-size:12.5px}
+.ph-foot{display:flex;padding:10px 14px;background:var(--ib);border-top:1px solid var(--bo)}
+.ph-actions{display:flex;gap:8px;flex:1}.ph-actions .btn{flex:1;justify-content:center}
+.ph-pill{background:var(--ib);border:1px solid var(--bo);color:var(--tx)}
+.ph-pill.paid{color:var(--ok);background:var(--okb);border-color:transparent}
+.ph-pill.pending{color:var(--wa);background:var(--wab);border-color:transparent}
+.ph-pill.failed,.ph-pill.refunded{color:var(--er);background:var(--erb);border-color:transparent}
+.ph-more{display:flex;justify-content:center}

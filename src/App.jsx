@@ -18,8 +18,8 @@ export default function App() {
   const [, seg, id] = r.path.split('/'); const q = r.q;
   const pg = {
     '': ['dashboard', null, <Dashboard />],
-    members: ['members', null, <Members key={r.raw} p="members" q={q} />],
-    due: ['due', null, <Members key={r.raw} p="due" q={q} />],
+    members: ['members', null, <Members key="members" p="members" q={q} />],
+    due: ['due', null, <Members key="due" p="due" q={q} />],
     'add-member': ['add', 'Add Member', <AddMember />, true],
     renew: ['renew', 'Renew membership', <RenewMember id={id} />, true],
     edit: ['edit', 'Edit member', <EditMember id={id} />, true],
