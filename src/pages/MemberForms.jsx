@@ -29,7 +29,10 @@ export function AddMember() {
   const to = n => { setStep(n); scrollTo(0, 0); };
   const next = async () => {
     if (busy) return;
-    if (step === 0) { if (!d.name.trim()) return toast('Please enter the member name.', 'err'); if (!d.phone.trim()) return toast('Please enter the phone number.', 'err'); return to(1); }
+    if (step === 0) { if (!d.name.trim()) return toast('Please enter the member name.', 'err'); if (!d.phone.trim()) return toast('Please enter the phone number.', 'err');
+      const dg = x => String(x || '').replace(/\D/g, '').slice(-10), mine = dg(d.phone), dup = mine.length >= 6 && s.members.find(m => dg(m.phone) === mine);
+      if (dup && !(await ask({ title: 'Phone number already used', text: `${dup.client_name} already has this number. Add this member anyway?`, yes: 'Add anyway', no: 'Go back', icon: 'user' }))) return;
+      return to(1); }
     if (step === 1) { if (!pl) return toast('Please choose a plan.', 'err'); if (!start) return toast('Please choose the start date.', 'err'); return to(2); }
     setBusy(true);
     try { await addMember({ name: d.name, phone: d.phone, alt: d.alt, idn: d.idn, planId: plan, shiftId: d.shift, start, pm, photo: file }); toast('Member added successfully.'); replace('/members'); }

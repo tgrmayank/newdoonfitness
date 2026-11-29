@@ -25,7 +25,7 @@ export function Shifts() {
     {own && <details className="dt"><summary>Edit shift</summary><ShiftForm sh={x} label="Save changes" /></details>}</div>; })}</div>
     {!rows.length && <Empty kind="shifts" title="No shifts yet" text="Add morning, evening or any batch timing to start assigning members." />}
     {own && <><div className="sh2"><span>Add a new shift</span></div><div className="c" id="add-shift"><ShiftForm label="Add shift" /></div></>}
-    <ActionBar fallback="/settings">{own && <button type="button" className="btn" onClick={() => jump('add-shift')}><Ic n="plus" />Add shift</button>}</ActionBar></>;
+    <ActionBar fallback="/">{own && <button type="button" className="btn" onClick={() => jump('add-shift')}><Ic n="plus" />Add shift</button>}</ActionBar></>;
 }
 
 function PlanForm({ pl, label }) {
@@ -33,12 +33,12 @@ function PlanForm({ pl, label }) {
   return <form className="sv" onSubmit={submit}><div className="fg"><Field label="Plan name" name="name" defaultValue={pl?.plan_name || ''} required placeholder="e.g. Monthly" /><Field label="Duration (days)" name="days" type="number" min="1" required inputMode="numeric" defaultValue={pl?.duration_days || 30} /><Field label="Amount (₹)" name="amount" type="number" min="0" step="0.01" required inputMode="decimal" defaultValue={pl?.amount ?? ''} /></div><div className="fa"><button className={`btn${pl ? ' s' : ''}`}><Ic n={pl ? 'check' : 'plus'} />{label}</button></div></form>;
 }
 export function Plans() {
-  const s = useS(); if (!isOwner()) return <><Empty kind="lock" title="Owner only" text="Only the owner can manage membership plans." /><ActionBar fallback="/settings" /></>;
+  const s = useS(); if (!isOwner()) return <><Empty kind="lock" title="Owner only" text="Only the owner can manage membership plans." /><ActionBar fallback="/" /></>;
   const plans = s.plans.filter(p => p.status === 'active').sort((a, b) => a.duration_days - b.duration_days);
   return <><div className="cnt">{plans.length} active {plans.length === 1 ? 'plan' : 'plans'} · tap a plan to edit or remove it</div>
     {plans.map(p => <details className="c ac2" key={p.id}><summary><span className="ico"><Ic n="tag" /></span><span className="tx"><b>{p.plan_name}</b><small>{p.duration_days} days</small></span><span className="amt">{inr(p.amount)}</span><Ic n="chev-d" /></summary>
       <div className="bd"><PlanForm pl={p} label="Save plan" /><div style={{ marginTop: 10 }}><button type="button" className="btn s r" onClick={async () => (await ask({ title: 'Remove this plan?', text: 'Existing members and payments stay safe.', yes: 'Remove', danger: true })) && run(() => removePlan(p.id), 'Plan removed. Existing members and payment history are not affected.')}><Ic n="trash" />Remove plan</button></div></div></details>)}
     {!plans.length && <Empty kind="plans" title="No plans yet" text="Add your first plan, like Monthly or Quarterly, so you can enrol members." />}
     <details className="c ac2" id="add-plan"><summary><span className="ico"><Ic n="plus" /></span><span className="tx"><b>Add new plan</b><small>Name, days and amount</small></span><Ic n="chev-d" /></summary><div className="bd"><PlanForm label="Add plan" /></div></details>
-    <ActionBar fallback="/settings"><button type="button" className="btn" onClick={() => jump('add-plan')}><Ic n="plus" />Add plan</button></ActionBar></>;
+    <ActionBar fallback="/"><button type="button" className="btn" onClick={() => jump('add-plan')}><Ic n="plus" />Add plan</button></ActionBar></>;
 }

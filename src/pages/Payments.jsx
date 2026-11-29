@@ -68,7 +68,7 @@ export default function Payments() {
       <Select small label="Payment status" icon="check-c" value={f.status} onChange={v => up('status', v)} options={[{ value: '', label: 'All statuses' }, ...STATUSES.map(v => ({ value: v, label: cap(v) }))]} />
       <DateField label="From date" value={f.from} onChange={v => up('from', v)} placeholder="From date" max={f.to || undefined} />
       <DateField label="To date" value={f.to} onChange={v => up('to', v)} placeholder="To date" min={f.from || undefined} />
-      <Select small label="Sort by" icon="filter" value={f.sort} onChange={v => up('sort', v)} options={[{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }, { value: 'high', label: 'Amount: high to low' }, { value: 'low', label: 'Amount: low to high' }]} />
+      <Select small label="Sort by" icon="filter" value={f.sort} onChange={v => up('sort', v)} options={[{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }, { value: 'high', label: 'Highest amount' }, { value: 'low', label: 'Lowest amount' }]} />
       <button className="btn o" type="button" onClick={reset} disabled={!filtered && f.sort === 'newest'}><Ic n="refresh" />Reset</button></div>}
 
     <div className="ph-sum"><span><b>{rows.length.toLocaleString('en-IN')}</b> payment{rows.length === 1 ? '' : 's'} · <b>{inr(col)}</b> collected</span><span>This month <b>{inr(mon)}</b></span></div>
@@ -85,6 +85,6 @@ export default function Payments() {
       : filtered ? <Empty kind="search" title="No payments found" text="Try changing the search, dates, method or status." /> : <Empty kind="payments" title="No payments yet" text="Payments will be listed here after you add or renew a member." />}
 
     {rows.length > lim && <div className="ph-more"><button type="button" className="btn o" onClick={() => setLim(lim + PAGE)}>Show more ({(rows.length - lim).toLocaleString('en-IN')} left)<Ic n="chev-d" /></button></div>}
-    <ActionBar fallback="/settings"><button type="button" className="btn" onClick={exportCsv} disabled={!rows.length}><Ic n="download" />Export CSV</button></ActionBar>
+    <ActionBar fallback="/"><button type="button" className="btn" onClick={exportCsv} disabled={!rows.length}><Ic n="download" />Export CSV</button></ActionBar>
   </div>;
 }

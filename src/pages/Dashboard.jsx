@@ -12,7 +12,7 @@ export default function Dashboard() {
     const rv = { tot: 0, mon: 0, prev: 0, today: 0 };
     s.payments.forEach(p => { if (p.payment_status !== 'paid') return; const a = Number(p.amount), t = new Date(p.paid_at); rv.tot += a; if (t >= m0) rv.mon += a; else if (t >= p0) rv.prev += a; if (t >= t0) rv.today += a; });
     const ss = s.shifts.filter(x => x.status === 'active').sort((a, b) => a.start_time < b.start_time ? -1 : 1).map(x => ({ ...x, n: ms.filter(m => m.shift_id === x.id && m.status !== 'inactive').length }));
-    const at = ms.filter(m => m.status === 'due' || m.status === 'expired').sort((a, b) => a.plan_expiry_date < b.plan_expiry_date ? -1 : 1).slice(0, 6);
+    const at = ms.filter(m => m.status === 'due' || m.status === 'expired').sort((a, b) => Math.abs(a.days) - Math.abs(b.days) || (a.plan_expiry_date < b.plan_expiry_date ? -1 : 1)).slice(0, 6);
     const rm = [...ms].sort((a, b) => a.created_at < b.created_at ? 1 : -1).slice(0, 5);
     const rp = [...s.payments].sort((a, b) => a.paid_at < b.paid_at ? 1 : -1).slice(0, 6).map(p => ({ ...p, m: s.members.find(x => x.id === p.member_id) })).filter(p => p.m);
     return { c, rv, ss, at, rm, rp };
@@ -48,7 +48,7 @@ export default function Dashboard() {
           <a className="btn g s ic1" target="_blank" rel="noopener noreferrer" href={wa(m.phone, msgExpiry(m.client_name, gym, m.days, m.plan_expiry_date))} aria-label={`WhatsApp ${m.client_name}`}><Ic n="chat" /></a><A className="btn s" to={`/renew/${m.id}`}>Renew</A></div>)}
           {!at.length && <Empty kind="clear" compact title="All memberships are up to date" text="Nobody needs a reminder right now." />}</div></div>
       <div><div className="sh2"><span>Recent payments</span><A to="/payments">History</A></div>
-        <div className="c d-c">{rp.map(p => <div className="rw" key={p.id}><Photo m={p.m} /><div className="mn"><b>{p.m.client_name}</b><span className="mu">{p.payment_method.toUpperCase()} · {fmtDT(p.paid_at)}</span></div><span className="amt d-amt">+{inr(p.amount)}</span></div>)}
+        <div className="c d-c">{rp.map(p => <div className="rw" key={p.id}><Photo m={p.m} /><div className="mn"><b>{p.m.client_name}</b><span className="mu">{String(p.payment_method || '').toUpperCase()} · {fmtDT(p.paid_at)}</span></div><span className="amt d-amt">+{inr(p.amount)}</span></div>)}
           {!rp.length && <Empty kind="payments" compact title="No payments yet" text="Payments show up here after you add or renew a member." />}</div></div></div>
     <div className="sh2"><span>Shift occupancy</span><A to="/shifts">Manage</A></div>
     <div className="two d-sh">{ss.map(x => { const pc = x.capacity > 0 ? Math.min(100, Math.round(x.n / x.capacity * 100)) : 0; return <div key={x.id} className={`c d-s${pc >= 90 ? ' full' : ''}`}><div className="d-sn"><span className="ico"><Ic n="sun" /></span><div><b>{x.shift_name}</b><span className="mu">{tm(x.start_time)} – {tm(x.end_time)}</span></div>{x.capacity > 0 && <em>{pc}%</em>}</div><div className="k">{x.n}<span className="mu">{x.capacity > 0 ? ` / ${x.capacity} seats` : ' members'}</span></div>{x.capacity > 0 && <div className="bar"><i style={{ width: pc + '%' }} /></div>}</div>; })}

@@ -21,7 +21,7 @@ export function Password() {
       {pw('c', 'Confirm new password', c, setC, 'new-password')}
       <div className={'pmt' + (c ? (same ? ' ok' : ' no') : '')} aria-live="polite">{c ? (same ? (n === o ? 'New password must be different from the current one' : 'Passwords match') : 'Passwords do not match yet') : ''}</div></div>
       </form>
-    <ActionBar fallback="/settings"><button className="btn" form="pw-form" disabled={busy || !(o && r.len && same && diff)}><Ic n="lock" />Update password</button></ActionBar>
+    <ActionBar fallback="/"><button className="btn" form="pw-form" disabled={busy || !(o && r.len && same && diff)}><Ic n="lock" />Update password</button></ActionBar>
     <div className="c pwt"><h3>Safety tips</h3><ul>{['Use 12 or more characters. A short sentence works well.', 'Do not reuse a password from another app or website.', 'Never share it. Staff should have their own login.', 'Change it right away if you think someone else knows it.'].map(t => <li key={t}><Ic n="check" /><span>{t}</span></li>)}</ul></div></div>;
 }
 
