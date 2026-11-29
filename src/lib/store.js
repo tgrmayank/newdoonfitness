@@ -18,11 +18,13 @@ export const useS = () => useSyncExternalStore(cb => { subs.add(cb); return () =
 export const toast = (msg, type = 'ok') => set({ flash: { id: Date.now() + Math.random(), msg, type } });
 export const isOwner = () => S.profile?.role === 'owner';
 
-const persist = debounce(() => {
-  if (!S.profile) return;
+const persistNow = () => {
+  if (!S.profile) return Promise.resolve();
   const { settings, plans, shifts, members, payments, history, lastSync, fullAt } = S;
-  idb.kvSet('data', { gym: S.profile.gym_id, settings, plans, shifts, members, payments, history, lastSync, fullAt });
-}, 400);
+  return idb.kvSet('data', { gym: S.profile.gym_id, settings, plans, shifts, members, payments, history, lastSync, fullAt });
+};
+const persist = debounce(persistNow, 400);
+let ver = 0;   /* goes up on every change made on this phone, so a slow download can never overwrite a newer local change */
 
 /* ---------------- photos ---------------- */
 const mem = new Map(); let active = 0; const wait = [];
@@ -55,22 +57,23 @@ export function queuePhoto(mid, file, old) {
 const strip = ({ created_at, updated_at, ...r }) => r;
 const U = (table, row) => ({ t: 'up', table, row: strip(row) });
 const P = (table, id, patch, pk = 'id') => ({ t: 'upd', table, id, patch, pk });
-const D = (table, id) => ({ t: 'del', table, id });
-const isNet = e => e && (e.status === 0 || (!e.code && /fetch|network|load failed|timeout/i.test(e.message || '')));
+const D = (table, id, pk = 'id') => ({ t: 'del', table, id, pk });
+const isNet = e => e && (e.status === 0 || e.status >= 500 || e.status === 429 || e.status === 408 || (!e.code && /fetch|network|load failed|timeout/i.test(e.message || '')));
+const chk = r => { const e = r && r.error; if (e) throw Object.assign(new Error(e.message || 'Request failed'), { code: e.code, status: e.status ?? e.statusCode ?? r.status }); return r; };
 const isAuth = e => e && (e.status === 401 || e.code === 'PGRST301' || /jwt/i.test(e.message || ''));
 let flushing = null, needFull = false;
 
 async function runOp(op) {
   const gym = S.profile.gym_id;
-  if (op.t === 'up') { const { error } = await sb.from(op.table).upsert(op.row, { onConflict: 'id', ignoreDuplicates: true }); if (error) throw error; }
-  else if (op.t === 'upd') { const { error } = await sb.from(op.table).update(op.patch).eq(op.pk || 'id', op.id); if (error) throw error; }
-  else if (op.t === 'del') { const { error } = await sb.from(op.table).delete().eq('id', op.id); if (error) throw error; }
+  if (op.t === 'up') chk(await sb.from(op.table).upsert(op.row, { onConflict: 'id', ignoreDuplicates: true }));
+  else if (op.t === 'upd') chk(await sb.from(op.table).update(op.patch).eq(op.pk || 'id', op.id));
+  else if (op.t === 'del') chk(await sb.from(op.table).delete().eq(op.pk || 'id', op.id));
   else if (op.t === 'rmobj') { await sb.storage.from(BUCKET).remove([op.path]); }
   else if (op.t === 'photo') {
     const blob = await idb.blobGet(op.key); if (!blob) return;
     const path = `${gym}/${op.mid}-${Date.now().toString(36)}.jpg`;
-    const up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false }); if (up.error) throw up.error;
-    const { data, error } = await sb.from('members').update({ photo: path }).eq('id', op.mid).select('id'); if (error) throw error;
+    chk(await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
+    const { data } = chk(await sb.from('members').update({ photo: path }).eq('id', op.mid).select('id'));
     if (!data?.length) { await sb.storage.from(BUCKET).remove([path]); }
     else {
       if (op.old) await sb.storage.from(BUCKET).remove([op.old]);
@@ -121,7 +124,7 @@ export function pull(full = false) {
   if (pulling) return pulling;
   if (!sb || !S.online || !S.profile || !S.session || S.pending > 0) return Promise.resolve();
   pulling = (async () => {
-    set({ syncing: true });
+    set({ syncing: true }); const v0 = ver; let again = false;
     try {
       const gym = S.profile.gym_id, all = full || needFull || !S.fullAt || Date.now() - S.fullAt > 864e5;
       const pr = await sb.from('profiles').select('*').eq('id', S.profile.id).maybeSingle();
@@ -133,11 +136,13 @@ export function pull(full = false) {
       const sP = !all && maxUpd(S.payments), sH = !all && maxUpd(S.history);
       if (all || !sP || !sH) { [payments, history] = await Promise.all([fetchAll('payments', gym), fetchAll('plan_history', gym)]); }
       else { const [a, b] = await Promise.all([fetchAll('payments', gym, sP), fetchAll('plan_history', gym, sH)]); payments = merge(S.payments, a); history = merge(S.history, b); }
-      const nx = { settings: gs.data || S.settings, plans, shifts, members, payments, history };
+      if (ver !== v0 || S.pending > 0) { again = true; return; }   /* something changed on this phone while downloading: keep it, download again */
+      const ids = new Set(members.map(m => m.id));   /* a deleted member's payments / plans must disappear too (incremental download never removes rows) */
+      const nx = { settings: gs.data || S.settings, plans, shifts, members, payments: payments.filter(p => ids.has(p.member_id)), history: history.filter(h => ids.has(h.member_id)) };
       if (S.lastSync) announce(S, nx);
       set({ ...nx, lastSync: Date.now(), fullAt: all ? Date.now() : S.fullAt, authLost: false }); needFull = false; persist(); checkExpiry(S);
     } catch (e) { if (isAuth(e)) set({ authLost: true }); }
-    finally { pulling = null; set({ syncing: false }); }
+    finally { pulling = null; set({ syncing: false }); if (again) setTimeout(() => { if (!flushing) pull(); }, 600); }
   })();
   return pulling;
 }
@@ -171,9 +176,14 @@ async function restorePendingPhotos() {
   set({ photos: ph });
 }
 export async function boot() {
+  try { await bootInner(); } catch (e) { console.error(e); } finally { if (!S.ready) set({ ready: true }); }
+}
+async function bootInner() {
   if (!sb) { set({ ready: true }); return; }
   addEventListener('online', () => { const n = S.pending; set({ online: true }); syncNow().then(() => { if (n > 0) notify('Back online', `${n} change${n > 1 ? 's' : ''} synced.`, { tag: 'df-online' }); }); });
   addEventListener('offline', () => set({ online: false }));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') persistNow(); });
+  addEventListener('pagehide', () => { persistNow(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - lastTry > 5000) syncNow(); });
   addEventListener('focus', () => { if (Date.now() - lastTry > 5000) syncNow(); });
   setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - lastTry > (rtOk ? 120000 : 30000)) syncNow(); }, 10000);
@@ -219,6 +229,7 @@ async function wipeLocal() { await idb.wipe(); try { await caches.delete('df-pho
 export async function signOut(force = false) {
   stopLive();
   try { await sb.auth.signOut(); } catch {}
+  try { localStorage.removeItem('df-auth'); sessionStorage.removeItem('dfxp'); } catch {}   /* offline sign-out cannot reach the server: remove the saved login here */
   await wipeLocal();
   set({ session: null, profile: null, ...DATA(), pending: 0, photos: {}, lastSync: 0, fullAt: 0 });
 }
@@ -233,11 +244,11 @@ function draft(fn) {
     del: (k, test) => { d[k] = d[k].filter(x => !test(x)); },
     settings: p => { d.settings = { ...d.settings, ...p }; },
   });
-  announce(S, d); set(d); persist();
+  ver++; announce(S, d); set(d);
 }
 async function commit(local, ops) {
-  draft(local);
-  for (const o of ops) await idb.qAdd(o);
+  for (const o of ops) await idb.qAdd(o);   /* saved on the phone first: if this fails, nothing changes on screen */
+  draft(local); await persistNow();
   set({ pending: (await idb.qAll()).length });
   flush().then(() => pull());
 }
@@ -322,7 +333,7 @@ export async function changePlan(f) {
 
 export async function deleteMember(mid) {
   owner('delete members'); const m = S.members.find(x => x.id === mid); if (!m) throw new Error('Member not found.');
-  await commit(d => { d.del('members', x => x.id === mid); d.del('payments', x => x.member_id === mid); d.del('history', x => x.member_id === mid); }, [D('members', mid), ...(m.photo ? [{ t: 'rmobj', path: m.photo }] : [])]);
+  await commit(d => { d.del('members', x => x.id === mid); d.del('payments', x => x.member_id === mid); d.del('history', x => x.member_id === mid); }, [D('plan_history', mid, 'member_id'), D('payments', mid, 'member_id'), D('members', mid), ...(m.photo ? [{ t: 'rmobj', path: m.photo }] : [])]);
 }
 
 export async function saveShift(f) {
@@ -334,7 +345,7 @@ export async function saveShift(f) {
 }
 export async function deleteShift(id) {
   owner('manage shifts');
-  await commit(d => { d.del('shifts', x => x.id === id); d.patchAll('members', m => m.shift_id === id, { shift_id: null }); }, [D('shifts', id)]);
+  await commit(d => { d.del('shifts', x => x.id === id); d.patchAll('members', m => m.shift_id === id, { shift_id: null }); }, [P('members', id, { shift_id: null }, 'shift_id'), D('shifts', id)]);
 }
 export async function savePlan(f) {
   owner('manage plans'); const gym = need(), nm = f.name.trim(), days = parseInt(f.days) || 0;

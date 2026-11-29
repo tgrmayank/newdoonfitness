@@ -7,7 +7,7 @@ import { replace } from '../ui.jsx';
 
 const ORDER = ['dashboard', 'members', 'due'];
 const PATH = { dashboard: '/', members: '/members', due: '/due' };
-const FIELD = 'input,textarea,select,button,label,[role="tab"],[role="tablist"],[role="listbox"],[role="slider"],[contenteditable="true"],[data-noswipe],.dd,.dp,.tf,.tabs,.tb,.chips,.seg,.flt,.ph-quick';
+const FIELD = 'input,textarea,select,button,label,a,summary,details,.pl,[role="tab"],[role="tablist"],[role="listbox"],[role="slider"],[contenteditable="true"],[data-noswipe],.dd,.dp,.tf,.tabs,.tb,.chips,.seg,.flt,.ph-quick';
 
 /* true when the touch started on something that must keep its own horizontal gesture */
 function blocked(el) {
@@ -17,7 +17,7 @@ function blocked(el) {
   }
   return false;
 }
-const overlayOpen = () => document.body.classList.contains('nsc') || !!document.querySelector('.sheet.open,.cfm,.xpo,.lbx.open,.fs');
+const overlayOpen = () => document.body.classList.contains('nsc') || !!document.querySelector('.sheet.open,.cfm,.xpo,.lbx.open');
 
 export function useSwipeNav(active) {
   useEffect(() => {

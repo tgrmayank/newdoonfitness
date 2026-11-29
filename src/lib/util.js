@@ -14,7 +14,7 @@ export const fmtDT = d => d ? dt(d).toLocaleString('en-IN', { day: '2-digit', mo
 export const fmtDTY = d => d ? dt(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) : '';
 export const inr = v => '₹' + Math.round(Number(v) || 0).toLocaleString('en-IN');
 export const tm = t => { const [h, m] = String(t).split(':').map(Number); return `${h % 12 || 12}:${pad(m)} ${h < 12 ? 'AM' : 'PM'}`; };
-export const wa = (ph, msg) => { let d = String(ph || '').replace(/\D/g, ''); if (d.length === 10) d = '91' + d; return `https://wa.me/${d}?text=${encodeURIComponent(msg)}`; };
+export const wa = (ph, msg) => { let d = String(ph || '').replace(/\D/g, ''); if (d.length === 11 && d[0] === '0') d = d.slice(1); if (d.length === 10) d = '91' + d; return `https://wa.me/${d}?text=${encodeURIComponent(msg)}`; };
 export const tel = p => 'tel:' + String(p || '').replace(/[^\d+]/g, '');
 export const initial = n => (String(n || '').trim()[0] || '?').toUpperCase();
 export const lefttxt = (days, exp) => !exp ? 'No plan' : days < 0 ? `${-days} days overdue` : days === 0 ? 'Expires today' : `${days} days left`;

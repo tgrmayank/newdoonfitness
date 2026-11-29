@@ -46,6 +46,12 @@ export function leaveTo(to) {
   const after = () => { removeEventListener('popstate', after); if (to !== cur.raw) location.hash = to; };
   addEventListener('popstate', after); history.go(-n);
 }
+/* page-scroll lock shared by every popup: the page unlocks only when the LAST popup closes */
+let LOCKS = 0;
+export function lockScroll() {
+  LOCKS++; document.body.classList.add('nsc'); let done = false;
+  return () => { if (done) return; done = true; if (--LOCKS <= 0) { LOCKS = 0; document.body.classList.remove('nsc'); } };
+}
 export function useOverlay(open, close) {
   const ref = useRef(close); ref.current = close;
   useEffect(() => { if (!open) return; return openOverlay(() => ref.current()); }, [open]);
