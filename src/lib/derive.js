@@ -11,9 +11,9 @@ export function details(m) {
   const x = { dv: dn === null ? '—' : String(Math.abs(dn)), dl: dn === null ? 'No plan' : dn < 0 ? 'days overdue' : dn === 0 ? 'Expires today' : dn === 1 ? 'day left' : 'days left', amt: inr(m.plan_amount), tot: m.pay ? inr(m.pay.tot) : '₹0', tn: m.pay ? m.pay.n + (m.pay.n === 1 ? ' payment' : ' payments') : 'Total paid', pct, start: fmtD(m.plan_start_date), end: fmtD(exp) };
   const sections = [
     ['Contact', 'phone', [['Phone', m.phone], ['Alternate phone', m.alternate_phone || '—'], ['ID number', m.id_number || '—']]],
-    ['Membership', 'user', [['Member code', m.member_code], ['Status', m.status === 'due' ? 'Due soon' : m.status[0].toUpperCase() + m.status.slice(1)], ['Shift', m.shift_name || 'No shift'], ['Joined', fmtD(String(m.created_at || '').slice(0, 10))]]],
-    ['Current plan', 'wallet', [['Plan', m.plan_name || '—'], ['Plan duration', m.duration_days ? m.duration_days + ' days' : '—'], ['Plan amount', inr(m.plan_amount)], ['Start date', fmtD(m.plan_start_date)], ['Ends on', fmtD(exp)], ['Time left', lefttxt(m.days, exp)]]],
-    ['Payments', 'check', [['Total paid', m.pay ? `${inr(m.pay.tot)} (${m.pay.n} payments)` : '₹0'], ['Last payment', m.pay?.last ? fmtD(m.pay.last) : '—']]],
+    ['Membership', 'idcard', [['Member code', m.member_code], ['Status', m.status === 'due' ? 'Due soon' : m.status[0].toUpperCase() + m.status.slice(1)], ['Shift', m.shift_name || 'No shift'], ['Joined', fmtD(String(m.created_at || '').slice(0, 10))]]],
+    ['Current plan', 'tag', [['Plan', m.plan_name || '—'], ['Plan duration', m.duration_days ? m.duration_days + ' days' : '—'], ['Plan amount', inr(m.plan_amount)], ['Start date', fmtD(m.plan_start_date)], ['Ends on', fmtD(exp)], ['Time left', lefttxt(m.days, exp)]]],
+    ['Payments', 'receipt', [['Total paid', m.pay ? `${inr(m.pay.tot)} (${m.pay.n} payments)` : '₹0'], ['Last payment', m.pay?.last ? fmtD(m.pay.last) : '—']]],
   ];
   return { x, sections };
 }

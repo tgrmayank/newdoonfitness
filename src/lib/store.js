@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { sb, configured, BUCKET } from './supabase.js';
 import * as idb from './idb.js';
 import { compressImage } from './compress.js';
+import { announce, checkExpiry, notify } from './notify.js';
 import { uid, today, addDays, renewStart, memberCode, receiptNo, loginEmail, clean, debounce } from './util.js';
 
 const TABLE = { plans: 'plans', shifts: 'shifts', members: 'members', payments: 'payments', history: 'plan_history' };
@@ -132,7 +133,9 @@ export function pull(full = false) {
       const sP = !all && maxUpd(S.payments), sH = !all && maxUpd(S.history);
       if (all || !sP || !sH) { [payments, history] = await Promise.all([fetchAll('payments', gym), fetchAll('plan_history', gym)]); }
       else { const [a, b] = await Promise.all([fetchAll('payments', gym, sP), fetchAll('plan_history', gym, sH)]); payments = merge(S.payments, a); history = merge(S.history, b); }
-      set({ settings: gs.data || S.settings, plans, shifts, members, payments, history, lastSync: Date.now(), fullAt: all ? Date.now() : S.fullAt, authLost: false }); needFull = false; persist();
+      const nx = { settings: gs.data || S.settings, plans, shifts, members, payments, history };
+      if (S.lastSync) announce(S, nx);
+      set({ ...nx, lastSync: Date.now(), fullAt: all ? Date.now() : S.fullAt, authLost: false }); needFull = false; persist(); checkExpiry(S);
     } catch (e) { if (isAuth(e)) set({ authLost: true }); }
     finally { pulling = null; set({ syncing: false }); }
   })();
@@ -141,8 +144,25 @@ export function pull(full = false) {
 let lastTry = 0;
 export async function syncNow(full = false) {
   if (!S.online || !S.profile) return;
-  lastTry = Date.now(); await flush(); await pull(full);
+  lastTry = Date.now(); live(); await flush(); await pull(full);
 }
+
+/* ---------------- live updates: other phones' changes appear by themselves ----------------
+   Needs supabase/realtime.sql to be run once. Without it the app still refreshes every 30 seconds. */
+let rt = null, rtGym = null, rtOk = false;
+const pullSoon = debounce(() => { if (!flushing) pull(); }, 700);
+function live() {
+  if (!sb || !S.online || !S.profile || !S.session || S.session.offline) return;
+  if (rt && rtGym === S.profile.gym_id) return;
+  stopLive(); rtGym = S.profile.gym_id;
+  try {
+    const ch = sb.channel('gym-' + rtGym);
+    ['members', 'payments', 'plan_history', 'plans', 'shifts', 'gym_settings'].forEach(t => ch.on('postgres_changes', { event: '*', schema: 'public', table: t, filter: `gym_id=eq.${rtGym}` }, pullSoon));
+    ch.subscribe(st => { rtOk = st === 'SUBSCRIBED'; if (rtOk) pullSoon(); });
+    rt = ch;
+  } catch { rt = null; }
+}
+function stopLive() { try { if (rt) sb.removeChannel(rt); } catch {} rt = null; rtGym = null; rtOk = false; }
 
 /* ---------------- start up / auth ---------------- */
 async function restorePendingPhotos() {
@@ -152,10 +172,11 @@ async function restorePendingPhotos() {
 }
 export async function boot() {
   if (!sb) { set({ ready: true }); return; }
-  addEventListener('online', () => { set({ online: true }); syncNow(); });
+  addEventListener('online', () => { const n = S.pending; set({ online: true }); syncNow().then(() => { if (n > 0) notify('Back online', `${n} change${n > 1 ? 's' : ''} synced.`, { tag: 'df-online' }); }); });
   addEventListener('offline', () => set({ online: false }));
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - lastTry > 20000) syncNow(); });
-  setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - lastTry > 60000) syncNow(); }, 30000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - lastTry > 5000) syncNow(); });
+  addEventListener('focus', () => { if (Date.now() - lastTry > 5000) syncNow(); });
+  setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - lastTry > (rtOk ? 120000 : 30000)) syncNow(); }, 10000);
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); set({ installEvent: e }); });
   addEventListener('appinstalled', () => set({ installEvent: null, installed: true }));
   sb.auth.onAuthStateChange((ev, sess) => { if (ev === 'SIGNED_OUT') set({ session: null }); else if (sess) set({ session: sess, authLost: false }); });
@@ -192,10 +213,11 @@ export async function signIn(gym, user, pass) {
   if (old && old.gym_id !== pr.data.gym_id) await wipeLocal();
   await idb.kvSet('profile', pr.data);
   set({ session: data.session, profile: pr.data, ...(old && old.gym_id === pr.data.gym_id ? {} : DATA()) });
-  await pull(true); flush();
+  await pull(true); flush(); live();
 }
 async function wipeLocal() { await idb.wipe(); try { await caches.delete('df-photos'); } catch {} mem.clear(); }
 export async function signOut(force = false) {
+  stopLive();
   try { await sb.auth.signOut(); } catch {}
   await wipeLocal();
   set({ session: null, profile: null, ...DATA(), pending: 0, photos: {}, lastSync: 0, fullAt: 0 });
@@ -211,7 +233,7 @@ function draft(fn) {
     del: (k, test) => { d[k] = d[k].filter(x => !test(x)); },
     settings: p => { d.settings = { ...d.settings, ...p }; },
   });
-  set(d); persist();
+  announce(S, d); set(d); persist();
 }
 async function commit(local, ops) {
   draft(local);
