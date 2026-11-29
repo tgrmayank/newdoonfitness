@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Ic, Sprite, A, Photo, THEMES, useTheme, toggleDark, toggleLiquid, setTheme, go, back } from '../ui.jsx';
+import { Ic, Sprite, A, THEMES, useTheme, toggleDark, toggleLiquid, setTheme, go, back } from '../ui.jsx';
 import { useOverlay, leaveTo } from '../lib/nav.js';
 import { ConfirmHost, ask } from '../controls.jsx';
 import { perm, requestPerm, notify, isStandalone, supported } from '../lib/notify.js';
@@ -37,6 +37,8 @@ export default function Layout({ active, title, own, children }) {
   useEffect(() => { if (!s.flash) return; const id = s.flash.id; const x = setTimeout(() => { const el = document.getElementById('ts'); if (el) { el.style.transition = 'opacity .3s'; el.style.opacity = '0'; } }, 3800); return () => clearTimeout(x); }, [s.flash]);
   const MAIN = ['dashboard', 'members', 'due'], showBack = !MAIN.includes(active);
   const moreOn = ['shifts', 'plans', 'payments', 'password', 'settings'].includes(active);
+  /* where Back goes when there is no earlier page: Settings -> Home (never back to itself), other More pages -> Settings */
+  const backTo = active === 'settings' ? '/' : moreOn ? '/settings' : '/members';
   const date = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' });
   return <>
     <Sprite />
@@ -49,7 +51,7 @@ export default function Layout({ active, title, own, children }) {
       <header className="hd"><div className="hl2"><div><h1>{t}</h1><div className="sub">{date}<span className="only-d"> · {me}</span></div></div></div>
         <div className="acts"><A className="btn only-d" to="/add-member"><Ic n="plus" />Add member</A></div></header>
       <main>{s.flash && <div className={`ts ${s.flash.type === 'err' ? 'err' : ''}`} id="ts" key={s.flash.id} role="status">{s.flash.msg}</div>}{children}</main></div>
-    {showBack && !own && <ActionBar fallback={moreOn ? '/settings' : '/members'} />}
+    {showBack && !own && <ActionBar fallback={backTo} />}
     <MemberView /><PlanHistory /><Lightbox /><ExpiredPopup /><ConfirmHost />
     <nav className="bn" aria-label="Main">
       <A to="/" className={active === 'dashboard' ? 'on' : ''} aria-label="Home"><Ic n="home" /><span className="l">Home</span></A>
@@ -58,7 +60,7 @@ export default function Layout({ active, title, own, children }) {
       <A to="/due" className={active === 'due' ? 'on' : ''} aria-label="Due and expired"><Ic n="clock" /><span className="l">Due</span></A>
       <button type="button" className={moreOn ? 'on' : ''} onClick={() => setMore(true)} aria-haspopup="dialog" aria-label="More"><Ic n="more" /><span className="l">More</span></button></nav>
     <div className={`sheet${more ? ' open' : ''}`} role="dialog" aria-label="More options"><div className="bk" onClick={() => setMore(false)} /><div className="pn"><div className="hdl" />
-      <div className="who"><div className="av">{initial(me)}</div><div className="mn"><b>{me}</b><div className="mu">{role[0]?.toUpperCase() + role.slice(1)} · {gym}</div></div></div>
+      <div className="who"><div className="av">{initial(me)}</div><div className="mn"><b>{me}</b><div className="mu">{role ? role[0].toUpperCase() + role.slice(1) + ' · ' : ''}{gym}</div></div></div>
       <div className="tl" onClick={e => { const a = e.target.closest('a'); if (a) { e.preventDefault(); leaveTo(a.getAttribute('href').slice(1)); } }}><A to="/shifts"><Ic n="sun" />Shifts</A><A to="/plans"><Ic n="tag" />Plans</A><A to="/payments"><Ic n="receipt" />Payment History</A><A to="/password"><Ic n="lock" />Password</A><A to="/settings"><Ic n="gear" />Settings</A>
         <button type="button" onClick={() => { setMore(false); setThm(true); }}><Ic n="palette" />Theme</button>
         <button type="button" className={`lqt${th.lq ? ' on' : ''}`} onClick={toggleLiquid}><Ic n="drop" />Liquid<span className="sw2" /></button>
