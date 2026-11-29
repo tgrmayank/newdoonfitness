@@ -15,7 +15,7 @@ addEventListener('hashchange', () => {
   quiet = false; rs.forEach(f => f()); scrollTo(0, 0);
 });
 export const useRoute = () => useSyncExternalStore(cb => { rs.add(cb); return () => rs.delete(cb); }, () => cur);
-export const go = to => { closeAllOverlays(); location.hash = to; };
+export const go = to => { if (ovs.length) return leaveTo(to); location.hash = to; };
 export const replace = to => {
   closeAllOverlays(); const raw = to.replace(/^#/, ''); if (raw === cur.raw) return;
   quiet = true; stack[stack.length - 1] = raw; location.replace('#' + raw);
@@ -37,11 +37,14 @@ addEventListener('popstate', () => {
   if (skip) { skip--; return; }
   const o = ovs.pop(); if (o) o.close();
 });
-/* Navigate from inside an overlay: close it quietly and replace its history entry. */
+/* Navigate from inside an overlay (sheet / popup).
+   Every open overlay added one history entry. We close them, step back over those entries,
+   then open the new page as a normal forward step, so the Back button returns to the page you came from. */
 export function leaveTo(to) {
-  const had = ovs.length > 0; ovs.splice(0).forEach(o => { try { o.close(); } catch {} });
-  if (!had) return go(to);
-  if (to !== cur.raw) { quiet = true; stack[stack.length - 1] = to; location.replace('#' + to); }
+  const n = ovs.length; ovs.splice(0).forEach(o => { try { o.close(); } catch {} });
+  if (!n) { if (to !== cur.raw) location.hash = to; return; }
+  const after = () => { removeEventListener('popstate', after); if (to !== cur.raw) location.hash = to; };
+  addEventListener('popstate', after); history.go(-n);
 }
 export function useOverlay(open, close) {
   const ref = useRef(close); ref.current = close;
