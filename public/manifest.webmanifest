@@ -1,0 +1,20 @@
+{
+  "name": "DOON FITNESS – Gym Management",
+  "short_name": "DOON FITNESS",
+  "description": "Gym members, renewals, payments and shifts – works offline.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f4c3a",
+  "theme_color": "#0f4c3a",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Add member", "url": "/#/add-member" },
+    { "name": "Due & Expired", "url": "/#/due" }
+  ]
+}

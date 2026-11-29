@@ -1,0 +1,1 @@
+try{var h=document.documentElement;if(localStorage.dk)h.classList.add("dk");var t=localStorage.th;if(t&&t!=="emerald")h.setAttribute("data-theme",t);if(localStorage.lq)h.classList.add("lq")}catch(e){}
