@@ -3,14 +3,15 @@
    - announce()     : compares old and new data and tells what changed (new member, renewal, payment, plan, shift, settings...)
    - checkExpiry()  : once a day tells who expires today / tomorrow / soon / already expired */
 import { inr, fmtD, statusFor, daysLeft, today } from './util.js';
+import { kvSet } from './idb.js';
 
-const ICON = '/icons/icon-192.png';
+const ICON = '/icons/icon-192.png', BADGE = '/icons/badge-96.png';   /* badge = small status-bar icon: must be a white shape on a transparent background */
 export const supported = () => typeof Notification !== 'undefined' && 'serviceWorker' in navigator;
 export const perm = () => (supported() ? Notification.permission : 'unsupported');
 export const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
 export const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 export const prefOn = () => localStorage.getItem('df-notify') !== 'off';
-export const setPrefOn = on => localStorage.setItem('df-notify', on ? 'on' : 'off');
+export const setPrefOn = on => { localStorage.setItem('df-notify', on ? 'on' : 'off'); kvSet('notifyOn', !!on); };   /* copy for the background sync worker */
 export const enabled = () => perm() === 'granted' && prefOn();
 export async function requestPerm() {
   if (!supported()) return 'unsupported';
@@ -19,7 +20,7 @@ export async function requestPerm() {
 
 export async function notify(title, body, o = {}) {
   if (perm() !== 'granted' || (!o.force && !prefOn())) return false;
-  const opt = { body, icon: ICON, badge: ICON, tag: o.tag, data: { url: o.url || '/' }, vibrate: [120, 60, 120] };
+  const opt = { body, icon: ICON, badge: BADGE, tag: o.tag, data: { url: o.url || '/' }, vibrate: [120, 60, 120] };
   try {
     const reg = await navigator.serviceWorker.getRegistration();
     if (reg) { await reg.showNotification(title, opt); return true; }

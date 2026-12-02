@@ -1,11 +1,14 @@
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
 const pad = n => String(n).padStart(2, '0');
 export const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-export const today = () => ymd(new Date());
+let _tk = 0, _tv = '';   /* today's date is worked out at most once a second (it was recomputed thousands of times per screen) */
+export const today = () => { const n = Date.now(); if (!_tv || n - _tk > 1000) { _tk = n; _tv = ymd(new Date()); } return _tv; };
 const dnum = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
 export const addDays = (s, n) => new Date((dnum(s) + n) * 864e5).toISOString().slice(0, 10);
 export const diffDays = (a, b) => dnum(a) - dnum(b);
-export const statusFor = (exp, inactive) => inactive ? 'inactive' : !exp ? 'active' : exp < today() ? 'expired' : exp <= addDays(today(), 7) ? 'due' : 'active';
+let _wk = '', _wv = '';
+const weekAhead = () => { const t = today(); if (t !== _wk) { _wk = t; _wv = addDays(t, 7); } return _wv; };
+export const statusFor = (exp, inactive) => inactive ? 'inactive' : !exp ? 'active' : exp < today() ? 'expired' : exp <= weekAhead() ? 'due' : 'active';
 export const daysLeft = exp => exp ? diffDays(exp, today()) : null;
 export const renewStart = (exp, from) => (exp && exp >= from) ? addDays(exp, 1) : from;
 const dt = d => d ? new Date(d.length > 10 ? d : d + 'T00:00:00') : null;

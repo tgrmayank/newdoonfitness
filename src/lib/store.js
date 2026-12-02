@@ -1,11 +1,13 @@
 /* App state + offline-first data layer.
    - Everything is kept in memory and in IndexedDB, so screens open instantly and work with no internet.
    - Every change is applied on screen at once and also put in a queue; the queue is sent to Supabase whenever internet is available. */
-import { useSyncExternalStore } from 'react';
-import { sb, configured, BUCKET } from './supabase.js';
+import { useSyncExternalStore, useRef } from 'react';
+import { sb, configured, BUCKET, CFG } from './supabase.js';
 import * as idb from './idb.js';
 import { compressImage } from './compress.js';
-import { announce, checkExpiry, notify } from './notify.js';
+import { announce as announce0, checkExpiry as checkExpiry0, notify } from './notify.js';
+const announce = (a, b) => { try { announce0(a, b); } catch (e) { console.error(e); } };   /* a notification problem must never stop data from updating */
+const checkExpiry = s => { try { checkExpiry0(s); } catch (e) { console.error(e); } };
 import { uid, today, addDays, renewStart, memberCode, receiptNo, loginEmail, clean, debounce } from './util.js';
 
 const TABLE = { plans: 'plans', shifts: 'shifts', members: 'members', payments: 'payments', history: 'plan_history' };
@@ -14,7 +16,16 @@ let S = { configured, ready: false, session: null, profile: null, ...DATA(), onl
 const subs = new Set();
 const set = p => { S = { ...S, ...p }; subs.forEach(f => f()); };
 export const getS = () => S;
-export const useS = () => useSyncExternalStore(cb => { subs.add(cb); return () => subs.delete(cb); }, () => S);
+const subscribe = cb => { subs.add(cb); return () => subs.delete(cb); };
+export const useS = () => useSyncExternalStore(subscribe, () => S);
+/* subscribe to just a few fields: the screen re-renders only when one of THOSE changes (not on 'syncing', 'pending', toasts...) */
+const same = (a, b) => { if (a === b) return true; const k = Object.keys(a); if (k.length !== Object.keys(b).length) return false; for (const x of k) if (!Object.is(a[x], b[x])) return false; return true; };
+export function useSlice(sel) {
+  const r = useRef(null);
+  return useSyncExternalStore(subscribe, () => { const n = sel(S); if (r.current && same(r.current, n)) return r.current; r.current = n; return n; });
+}
+const selD = s => ({ settings: s.settings, plans: s.plans, shifts: s.shifts, members: s.members, payments: s.payments, history: s.history, photos: s.photos, profile: s.profile });
+export const useD = () => useSlice(selD);
 export const toast = (msg, type = 'ok') => set({ flash: { id: Date.now() + Math.random(), msg, type } });
 export const isOwner = () => S.profile?.role === 'owner';
 
@@ -30,6 +41,7 @@ let ver = 0;   /* goes up on every change made on this phone, so a slow download
 const mem = new Map(); let active = 0; const wait = [];
 const slot = () => new Promise(r => { const go = () => { active++; r(); }; active < 4 ? go() : wait.push(go); });
 const free = () => { active--; wait.shift()?.(); };
+export const photoCached = path => mem.get(path) || '';
 export async function photoUrl(path) {
   if (mem.has(path)) return mem.get(path);
   const cache = await caches.open('df-photos'), key = '/__photo/' + path;
@@ -48,7 +60,7 @@ export function queuePhoto(mid, file, old) {
       await idb.blobSet(key, blob);
       set({ photos: { ...S.photos, [mid]: URL.createObjectURL(blob) } });
       await idb.qAdd({ t: 'photo', mid, key, old: old || null });
-      set({ pending: (await idb.qAll()).length }); flush();
+      set({ pending: (await idb.qAll()).length }); bgRegister(); flush();
     } catch (e) { toast(e.message || 'Photo could not be processed.', 'err'); }
   })();
 }
@@ -61,18 +73,35 @@ const D = (table, id, pk = 'id') => ({ t: 'del', table, id, pk });
 const isNet = e => e && (e.status === 0 || e.status >= 500 || e.status === 429 || e.status === 408 || (!e.code && /fetch|network|load failed|timeout/i.test(e.message || '')));
 const chk = r => { const e = r && r.error; if (e) throw Object.assign(new Error(e.message || 'Request failed'), { code: e.code, status: e.status ?? e.statusCode ?? r.status }); return r; };
 const isAuth = e => e && (e.status === 401 || e.code === 'PGRST301' || /jwt/i.test(e.message || ''));
-let flushing = null, needFull = false;
+let flushing = null, flushAgain = false, needFull = false, retryT = null, backoff = 4000;
+const MAX_TRY = 6;   /* a change the server keeps refusing is tried this many times, then moved to a 'dead' list (never silently lost, never blocks the rest) */
+const withLock = (name, fn) => (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request ? navigator.locks.request(name, fn) : fn());
+const isDup = e => e && (String(e.statusCode) === '409' || e.status === 409 || /already exists|duplicate/i.test(e.message || ''));
+
+/* ask the phone to sync even if the app gets closed (Android Chrome / installed app). The service worker does it in the background. */
+export async function bgRegister() {
+  try {
+    if (!('serviceWorker' in navigator)) return;
+    const reg = await navigator.serviceWorker.getRegistration(); if (!reg) return;
+    if (reg.sync) await reg.sync.register('df-sync');
+    if (reg.periodicSync && !bgRegister.p) { bgRegister.p = 1; await reg.periodicSync.register('df-sync-p', { minInterval: 12 * 3600 * 1000 }); }
+  } catch {}
+}
+/* the background worker has no access to this file's settings, so the few things it needs are copied to IndexedDB */
+const mirrorCfg = () => { if (S.profile && configured) idb.kvSet('cfg', { url: CFG.url, key: CFG.key, bucket: BUCKET, gym: S.profile.gym_id }); };
 
 async function runOp(op) {
+  if (!S.profile) throw Object.assign(new Error('Signed out'), { status: 0 });
   const gym = S.profile.gym_id;
   if (op.t === 'up') chk(await sb.from(op.table).upsert(op.row, { onConflict: 'id', ignoreDuplicates: true }));
   else if (op.t === 'upd') chk(await sb.from(op.table).update(op.patch).eq(op.pk || 'id', op.id));
   else if (op.t === 'del') chk(await sb.from(op.table).delete().eq(op.pk || 'id', op.id));
-  else if (op.t === 'rmobj') { await sb.storage.from(BUCKET).remove([op.path]); }
+  else if (op.t === 'rmobj') chk(await sb.storage.from(BUCKET).remove([op.path]));
   else if (op.t === 'photo') {
     const blob = await idb.blobGet(op.key); if (!blob) return;
-    const path = `${gym}/${op.mid}-${Date.now().toString(36)}.jpg`;
-    chk(await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
+    const path = `${gym}/${op.key}.jpg`;   /* same path on every retry: a retry can never leave a second copy behind */
+    const up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+    if (up.error && !isDup(up.error)) chk(up);
     const { data } = chk(await sb.from('members').update({ photo: path }).eq('id', op.mid).select('id'));
     if (!data?.length) { await sb.storage.from(BUCKET).remove([path]); }
     else {
@@ -84,25 +113,55 @@ async function runOp(op) {
   }
 }
 
-export function flush() {
-  if (flushing) return flushing;
-  if (!sb || !S.online || !S.profile || !S.session) return Promise.resolve();
-  flushing = (async () => {
-    try {
-      for (;;) {
-        const q = await idb.qAll(); set({ pending: q.length });
-        if (!q.length) break;
-        const op = q[0];
-        try { await runOp(op); }
-        catch (e) {
-          if (isNet(e)) break;
-          if (isAuth(e)) { const r = await sb.auth.refreshSession().catch(() => ({})); if (r?.data?.session) { set({ session: r.data.session, authLost: false }); continue; } set({ authLost: true }); break; }
-          toast('Sync error: ' + (e.message || 'unknown') + ' — change skipped.', 'err'); needFull = true;
-        }
-        await idb.qDel(op.qid);
+async function bury(op, e) {
+  try { const d = (await idb.kvGet('dead')) || []; d.push({ op, err: e.message || 'unknown', at: Date.now() }); await idb.kvSet('dead', d.slice(-50)); } catch {}
+  if (op.t === 'photo') { await idb.blobDel(op.key); const ph = { ...S.photos }; delete ph[op.mid]; set({ photos: ph }); }
+}
+
+/* sends the waiting changes one by one, oldest first. Returns why it stopped: done | net | auth | retry | stop */
+async function drain() {
+  let authTry = 0;
+  for (;;) {
+    if (!S.profile) return 'stop';
+    const q = await idb.qAll(); set({ pending: q.length });
+    if (!q.length) return 'done';
+    const op = q[0];
+    try { await runOp(op); }
+    catch (e) {
+      if (isNet(e)) return 'net';
+      if (isAuth(e)) {
+        if (++authTry > 2) { set({ authLost: true }); return 'auth'; }
+        const r = await sb.auth.refreshSession().catch(x => ({ error: x }));
+        if (r?.data?.session) { set({ session: r.data.session, authLost: false }); continue; }
+        if (r?.error && isNet(r.error)) return 'net';
+        set({ authLost: true }); return 'auth';
       }
-    } finally { flushing = null; set({ pending: (await idb.qAll()).length }); }
-  })();
+      op.tries = (op.tries || 0) + 1; op.err = e.message || 'unknown';
+      if (op.tries < MAX_TRY) { await idb.qPut(op); return 'retry'; }
+      await bury(op, e); needFull = true; toast('Sync error: ' + op.err + ' — one change could not be saved.', 'err');
+    }
+    await idb.qDel(op.qid);
+  }
+}
+
+function retrySoon() {
+  if (retryT) return;
+  retryT = setTimeout(() => { retryT = null; if (S.pending > 0 && S.online && !S.authLost) syncNow().catch(() => {}); }, backoff);
+  backoff = Math.min(backoff * 2, 60000);
+}
+
+export function flush() {
+  if (!sb || !S.online || !S.profile || !S.session) return Promise.resolve();
+  if (flushing) { flushAgain = true; return flushing; }   /* a change added while sending is picked up by the same run, never left waiting */
+  flushing = withLock('df-flush', async () => {   /* the lock also keeps the background worker and the open app from sending the same change twice */
+    let r = 'done';
+    try { do { flushAgain = false; r = await drain(); } while (flushAgain && r === 'done'); }
+    catch (e) { console.error(e); r = 'retry'; }
+    finally { flushing = null; }
+    const left = (await idb.qAll()).length; set({ pending: left });
+    if (!left) backoff = 4000;
+    else if (r === 'net' || r === 'retry') { retrySoon(); bgRegister(); }
+  }).catch(e => { console.error(e); flushing = null; });
   return flushing;
 }
 
@@ -127,6 +186,8 @@ export function pull(full = false) {
     set({ syncing: true }); const v0 = ver; let again = false;
     try {
       const gym = S.profile.gym_id, all = full || needFull || !S.fullAt || Date.now() - S.fullAt > 864e5;
+      const cur = await sb.auth.getSession().catch(e => ({ error: e }));   /* no login ≠ account removed: never log out or wipe because of a dropped session */
+      if (!cur?.data?.session) { if (!(cur?.error && isNet(cur.error))) set({ authLost: true }); return; }
       const pr = await sb.from('profiles').select('*').eq('id', S.profile.id).maybeSingle();
       if (!pr.error && (!pr.data || pr.data.status !== 'active')) { toast('This account is no longer active.', 'err'); await signOut(true); return; }
       if (pr.data) { idb.kvSet('profile', pr.data); if (pr.data.role !== S.profile.role) set({ profile: pr.data }); }
@@ -141,7 +202,7 @@ export function pull(full = false) {
       const nx = { settings: gs.data || S.settings, plans, shifts, members, payments: payments.filter(p => ids.has(p.member_id)), history: history.filter(h => ids.has(h.member_id)) };
       if (S.lastSync) announce(S, nx);
       set({ ...nx, lastSync: Date.now(), fullAt: all ? Date.now() : S.fullAt, authLost: false }); needFull = false; persist(); checkExpiry(S);
-    } catch (e) { if (isAuth(e)) set({ authLost: true }); }
+    } catch (e) { if (isAuth(e)) set({ authLost: true }); else console.error(e); }
     finally { pulling = null; set({ syncing: false }); if (again) setTimeout(() => { if (!flushing) pull(); }, 600); }
   })();
   return pulling;
@@ -180,35 +241,39 @@ export async function boot() {
 }
 async function bootInner() {
   if (!sb) { set({ ready: true }); return; }
-  addEventListener('online', () => { const n = S.pending; set({ online: true }); syncNow().then(() => { if (n > 0) notify('Back online', `${n} change${n > 1 ? 's' : ''} synced.`, { tag: 'df-online' }); }); });
+  addEventListener('online', () => { const n = S.pending; backoff = 4000; set({ online: true }); syncNow().then(() => { if (n > 0 && S.pending === 0) notify('Back online', `${n} change${n > 1 ? 's' : ''} synced.`, { tag: 'df-online' }); }).catch(() => {}); });
   addEventListener('offline', () => set({ online: false }));
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') persistNow(); });
-  addEventListener('pagehide', () => { persistNow(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { persistNow(); if (S.pending > 0) bgRegister(); } });
+  addEventListener('pagehide', () => { persistNow(); if (S.pending > 0) bgRegister(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - lastTry > 5000) syncNow(); });
   addEventListener('focus', () => { if (Date.now() - lastTry > 5000) syncNow(); });
-  setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - lastTry > (rtOk ? 120000 : 30000)) syncNow(); }, 10000);
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); set({ installEvent: e }); });
-  addEventListener('appinstalled', () => set({ installEvent: null, installed: true }));
+  setInterval(() => {
+    if (S.pending > 0 && S.online && !flushing && !retryT && !S.authLost) { syncNow().catch(() => {}); return; }   /* waiting changes are always retried, even in the background */
+    if (document.visibilityState === 'visible' && Date.now() - lastTry > (rtOk ? 120000 : 30000)) syncNow().catch(() => {});
+  }, 10000);
+  try { navigator.serviceWorker?.addEventListener('message', e => { if (e.data && e.data.type === 'df-sync') syncNow().catch(() => {}); }); } catch {}   /* background worker asks the open app to sync */
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); try { localStorage.removeItem('df-inst'); } catch {} set({ installEvent: e, installed: false }); });
+  addEventListener('appinstalled', () => { try { localStorage.setItem('df-inst', '1'); } catch {} set({ installEvent: null, installed: true }); });
   sb.auth.onAuthStateChange((ev, sess) => { if (ev === 'SIGNED_OUT') set({ session: null }); else if (sess) set({ session: sess, authLost: false }); });
 
   const prof = await idb.kvGet('profile'), cached = await idb.kvGet('data');
   let sess = null;
   try { sess = (await Promise.race([sb.auth.getSession(), new Promise(r => setTimeout(() => r({ data: {} }), 2500))])).data?.session || null; } catch {}
-  const stored = !!localStorage.getItem('df-auth');
+  const stored = !!localStorage.getItem('df-auth') || !!(await idb.kvGet('auth:df-auth'));
   if (!sess && stored && prof && cached) sess = { offline: true };   /* opened with no internet: keep using the saved login */
   if (sess && prof && cached && cached.gym === prof.gym_id) {
     set({ session: sess, profile: prof, ...pickData(cached), lastSync: cached.lastSync || 0, fullAt: cached.fullAt || 0, ready: true, pending: (await idb.qAll()).length });
-    restorePendingPhotos(); syncNow();
+    restorePendingPhotos().catch(() => {}); mirrorCfg(); syncNow().catch(() => {}); if (S.pending > 0) bgRegister();
   } else if (sess && !sess.offline) {
     const pr = await sb.from('profiles').select('*').eq('id', sess.user.id).maybeSingle();
-    if (pr.data && pr.data.status === 'active') { await idb.kvSet('profile', pr.data); set({ session: sess, profile: pr.data }); await pull(true); }
+    if (pr.data && pr.data.status === 'active') { await idb.kvSet('profile', pr.data); set({ session: sess, profile: pr.data }); mirrorCfg(); await pull(true); }
     set({ ready: true });
   } else set({ ready: true });
 }
 const pickData = c => ({ settings: c.settings || {}, plans: c.plans || [], shifts: c.shifts || [], members: c.members || [], payments: c.payments || [], history: c.history || [] });
 
 export async function signIn(gym, user, pass) {
-  const lk = JSON.parse(localStorage.getItem('df-lock') || '{}');
+  let lk = {}; try { lk = JSON.parse(localStorage.getItem('df-lock') || '{}') || {}; } catch {}
   if (lk.until > Date.now()) throw new Error(`Too many failed attempts. Try again in ${Math.ceil((lk.until - Date.now()) / 60000)} minute(s).`);
   const { data, error } = await sb.auth.signInWithPassword({ email: loginEmail(gym, user), password: pass });
   if (error) {
@@ -223,15 +288,17 @@ export async function signIn(gym, user, pass) {
   if (old && old.gym_id !== pr.data.gym_id) await wipeLocal();
   await idb.kvSet('profile', pr.data);
   set({ session: data.session, profile: pr.data, ...(old && old.gym_id === pr.data.gym_id ? {} : DATA()) });
-  await pull(true); flush(); live();
+  mirrorCfg(); await pull(true); flush(); live();
 }
 async function wipeLocal() { await idb.wipe(); try { await caches.delete('df-photos'); } catch {} mem.clear(); }
 export async function signOut(force = false) {
   stopLive();
   try { await sb.auth.signOut(); } catch {}
-  try { localStorage.removeItem('df-auth'); sessionStorage.removeItem('dfxp'); } catch {}   /* offline sign-out cannot reach the server: remove the saved login here */
+  try { localStorage.removeItem('df-auth'); sessionStorage.removeItem('dfxp'); } catch {}
+  await idb.kvDel('auth:df-auth');   /* offline sign-out cannot reach the server: remove the saved login here */
   await wipeLocal();
-  set({ session: null, profile: null, ...DATA(), pending: 0, photos: {}, lastSync: 0, fullAt: 0 });
+  set({ session: null, profile: null, ...DATA(), pending: 0, photos: {}, lastSync: 0, fullAt: 0, authLost: false });
+  needFull = false; backoff = 4000;
 }
 
 /* ---------------- changes (all work offline) ---------------- */
@@ -250,7 +317,8 @@ async function commit(local, ops) {
   for (const o of ops) await idb.qAdd(o);   /* saved on the phone first: if this fails, nothing changes on screen */
   draft(local); await persistNow();
   set({ pending: (await idb.qAll()).length });
-  flush().then(() => pull());
+  bgRegister();   /* if the app is closed before internet comes back, the phone finishes the sync by itself */
+  flush().catch(() => {}).then(() => pull()).catch(() => {});
 }
 const need = () => { if (!S.profile) throw new Error('Please sign in again.'); return S.profile.gym_id; };
 const owner = what => { if (!isOwner()) throw new Error(`Only the owner can ${what}.`); };
