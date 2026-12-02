@@ -1,16 +1,16 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore, memo } from 'react';
 import { Select } from './controls.jsx';
 import { useRoute, go, replace, back, canBack } from './lib/nav.js';
 export { useRoute, go, replace, back, canBack };
 import ICONS from './icons.js';
-import { photoUrl, useS } from './lib/store.js';
+import { photoUrl, photoCached, useSlice } from './lib/store.js';
 import { initial, inr, tm as tmx } from './lib/util.js';
 import Illus from './components/Illus.jsx';
 
 const ALL = ICONS;
 const FILTER = '<filter id="lg" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.011 0.03" numOctaves="2" seed="4" result="n"/><feGaussianBlur in="n" stdDeviation="1.4" result="nb"/><feDisplacementMap in="SourceGraphic" in2="nb" scale="24" xChannelSelector="R" yChannelSelector="G"/></filter>';
 const SPRITE = '<defs>' + FILTER + Object.entries(ALL).map(([k, v]) => `<symbol id="i-${k}" viewBox="0 0 24 24">${v}</symbol>`).join('') + '</defs>';
-export const Sprite = () => <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: SPRITE }} />;
+export const Sprite = memo(() => <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: SPRITE }} />);
 export const Ic = ({ n }) => <svg className="i" aria-hidden="true"><use href={`#i-${n}`} /></svg>;
 
 /* ---------- router lives in lib/nav.js ---------- */
@@ -28,13 +28,19 @@ export const toggleLiquid = () => { H.classList.toggle('lq'); try { localStorage
 export const setTheme = n => { n === 'emerald' ? H.removeAttribute('data-theme') : H.setAttribute('data-theme', n); try { localStorage.th = n; } catch {} const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = TC[n] || TC.emerald; bump(); };
 
 /* ---------- small components ---------- */
-export function Photo({ m, cls = '', onClick }) {
-  const s = useS(); const local = s.photos[m.id];
-  const [url, setUrl] = useState('');
-  useEffect(() => { let on = true; setUrl(''); if (!local && m.photo) photoUrl(m.photo).then(u => on && setUrl(u)).catch(() => {}); return () => { on = false; }; }, [m.photo, local]);
+export const Photo = memo(function Photo({ m, cls = '', onClick }) {
+  const local = useSlice(s => ({ u: s.photos[m.id] })).u;   /* only this photo's own pending upload can re-render it */
+  const [url, setUrl] = useState(() => (m.photo && photoCached(m.photo)) || '');
+  useEffect(() => {
+    let on = true;
+    if (local || !m.photo) { setUrl(''); return; }
+    const c = photoCached(m.photo); if (c) { setUrl(c); return; }   /* already downloaded: show at once, no flicker */
+    setUrl(''); photoUrl(m.photo).then(u => on && setUrl(u)).catch(() => {});
+    return () => { on = false; };
+  }, [m.photo, local]);
   const src = local || url;
-  return <div className={`av ${cls}${src ? ' has' : ''}`} onClick={onClick}>{src ? <img src={src} alt="" decoding="async" /> : initial(m.client_name)}</div>;
-}
+  return <div className={`av ${cls}${src ? ' has' : ''}`} onClick={onClick}>{src ? <img src={src} alt="" decoding="async" loading="lazy" /> : initial(m.client_name)}</div>;
+});
 export const Badge = ({ s }) => <span className={`b ${s}`}>{s === 'due' ? 'Due soon' : s[0].toUpperCase() + s.slice(1)}</span>;
 export const Field = ({ label, ...p }) => <label>{label}<input {...p} /></label>;
 const EK = { sun: 'shifts', tag: 'plans', alert: 'search', receipt: 'payments', users: 'members', lock: 'lock' };

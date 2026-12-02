@@ -1,0 +1,35 @@
+/* success + splash animations */
+.sx{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;color:#fff;text-align:center;
+  background:radial-gradient(120% 90% at 50% 28%,#22c55e 0%,#15803d 45%,#064e3b 100%);animation:sxIn .35s ease-out both;
+  padding:env(safe-area-inset-top) 20px env(safe-area-inset-bottom);-webkit-tap-highlight-color:transparent}
+@keyframes sxIn{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
+.sx-glow{position:absolute;left:50%;top:30%;width:130vmin;height:130vmin;margin:-65vmin 0 0 -65vmin;border-radius:50%;
+  background:conic-gradient(from 0deg,rgba(255,255,255,.0),rgba(255,255,255,.14),rgba(255,255,255,0),rgba(255,255,255,.12),rgba(255,255,255,0));animation:sxSpin 9s linear infinite;pointer-events:none}
+@keyframes sxSpin{to{transform:rotate(360deg)}}
+.sx-r{position:absolute;left:50%;top:30%;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;border:2px solid rgba(255,255,255,.55);opacity:0;animation:sxRing 2.4s ease-out infinite;pointer-events:none}
+.sx-r.r2{animation-delay:.8s}.sx-r.r3{animation-delay:1.6s}
+@keyframes sxRing{0%{transform:scale(.6);opacity:0}15%{opacity:.7}100%{transform:scale(4.2);opacity:0}}
+.sx-body{position:relative;width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.sx-badge{position:relative;width:132px;height:132px;border-radius:50%;background:#fff;display:grid;place-items:center;margin-bottom:14px;
+  box-shadow:0 0 0 10px rgba(255,255,255,.18),0 18px 50px rgba(0,0,0,.35);animation:sxPop .7s cubic-bezier(.2,1.5,.4,1) .1s both}
+@keyframes sxPop{0%{transform:scale(0) rotate(-40deg)}60%{transform:scale(1.14) rotate(4deg)}100%{transform:scale(1) rotate(0)}}
+.sx-badge svg{width:100px;height:100px;overflow:visible}
+.sx-c{fill:none;stroke:#bbf7d0;stroke-width:5;stroke-dasharray:327;stroke-dashoffset:327;stroke-linecap:round;transform-origin:60px 60px;transform:rotate(-90deg);animation:sxDraw .7s ease-out .45s forwards}
+.sx-t{fill:none;stroke:#16a34a;stroke-width:9;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:80;stroke-dashoffset:80;animation:sxDraw .45s cubic-bezier(.6,.1,.3,1) .85s forwards}
+@keyframes sxDraw{to{stroke-dashoffset:0}}
+.sx-burst{position:absolute;left:50%;top:50%;width:0;height:0}
+.sx-burst b{position:absolute;left:0;top:0;width:var(--w);height:var(--h);background:var(--c);border-radius:var(--r);opacity:0;animation:sxConf 1.5s cubic-bezier(.12,.7,.3,1) calc(var(--d) + .55s) forwards}
+@keyframes sxConf{0%{opacity:1;transform:translate(0,0) rotate(0) scale(.4)}70%{opacity:1}100%{opacity:0;transform:translate(var(--x),calc(var(--y) + 110px)) rotate(var(--rot)) scale(1)}}
+.sx-h{font-size:clamp(26px,7.5vw,34px);font-weight:800;letter-spacing:-.01em;margin:6px 0 0;color:#fff;animation:sxUp .55s ease-out .9s both}
+.sx-amt{font-size:clamp(44px,13vw,60px);font-weight:850;line-height:1.05;font-variant-numeric:tabular-nums;animation:sxUp .55s ease-out 1.05s both;text-shadow:0 4px 24px rgba(0,0,0,.25)}
+.sx-amt small{font-size:.55em;font-weight:700;margin-right:4px;opacity:.9;vertical-align:.25em}
+.sx-n{margin:0;font-size:17px;font-weight:650;opacity:.95;animation:sxUp .55s ease-out 1.15s both}
+.sx-card{width:100%;margin-top:16px;padding:6px 16px;border-radius:18px;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.22);animation:sxUp .6s ease-out 1.25s both}
+.sx-card div{display:flex;justify-content:space-between;gap:14px;padding:11px 0;font-size:14px;text-align:right}
+.sx-card div+div{border-top:1px solid rgba(255,255,255,.18)}
+.sx-card span{opacity:.8;text-align:left}.sx-card b{font-weight:700;overflow-wrap:anywhere}
+.sx-btn{margin-top:20px;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:190px;height:52px;border:0;border-radius:16px;background:#fff;color:#15803d;font:inherit;font-size:16px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.25);animation:sxUp .55s ease-out 1.4s both;cursor:pointer}
+.sx-btn:active{transform:scale(.97)}.sx-btn svg{width:20px;height:20px}
+.sx-tip{margin-top:6px;font-size:12px;opacity:.7;animation:sxUp .5s ease-out 1.6s both}
+@keyframes sxUp{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.sx-glow,.sx-r{animation:none;opacity:0}.sx-burst{display:none}}

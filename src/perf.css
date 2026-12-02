@@ -1,0 +1,35 @@
+/* ===== SPEED PATCH (loaded last) =====
+   Same look, far less GPU work. The old bottom bar ran a live SVG noise + displacement filter and a blur
+   over the scrolling page on EVERY frame, and the header / action bar blurred it again: that was the lag. */
+
+/* bottom bar: same navy glass look, painted once (no live blur / refraction) */
+.bn,html.dk .bn{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  background:radial-gradient(70px 44px at 94% 78%,rgba(255,255,255,.14),transparent 70%),linear-gradient(180deg,rgba(40,70,130,.94),rgba(12,28,62,.97))!important;
+  box-shadow:inset 0 1.5px 0 rgba(255,238,170,.7),0 12px 22px -14px rgba(0,12,45,.7)!important}
+.bn::after{display:none}
+.bn .i{filter:none!important}
+
+/* header, action bar, popups backdrop: solid instead of blurred */
+.hd,.abar,.xbk,html[data-theme=glass] .hd,html[data-theme=glass] .sb,html[data-theme=glass] .sheet .pn{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.hd{background:var(--bg)!important}
+.abar{background:var(--bg)!important}
+html[data-theme=glass] .hd{background:#e8f0ff!important}
+html[data-theme=glass] .sb{background:#f0f6ff!important}
+html[data-theme=glass] .sheet .pn{background:#f2f7ff!important}
+.xbk{background:rgba(5,15,10,.7)!important}
+
+/* liquid-effect toggle: keep the glossy gradients, drop the per-icon drop-shadow filters */
+:is(html.lq,html[data-theme=glass]) :is(.c,.tl,.ib,.btn,.sb,.sheet) .i,
+:is(html.lq,html[data-theme=glass]) .btn .i{filter:none!important}
+
+/* long lists: the browser skips layout/paint of rows that are off screen */
+.mc{content-visibility:auto;contain-intrinsic-size:auto 150px}
+.ph-row{content-visibility:auto;contain-intrinsic-size:auto 96px}
+
+/* smoother touch scrolling, no accidental double-tap delay, no flash on tap */
+html{-webkit-tap-highlight-color:transparent;scroll-behavior:auto}
+a,button,.btn,input,select,textarea,label{touch-action:manipulation}
+.bn,.abar{transform:translateZ(0)}
+
+/* route change: cheaper fade (opacity only, shorter) */
+main{animation-duration:.12s}

@@ -6,7 +6,7 @@ import Dashboard from './pages/Dashboard.jsx';
 import Members from './pages/Members.jsx';
 import { AddMember, RenewMember, EditMember } from './pages/MemberForms.jsx';
 import { Shifts, Plans } from './pages/ShiftsPlans.jsx';
-import Payments from './pages/Payments.jsx';
+import Payments, { PaymentDetail } from './pages/Payments.jsx';
 import { Password, Settings } from './pages/Account.jsx';
 import { Ic } from './ui.jsx';
 
@@ -23,7 +23,7 @@ export default function App() {
     'add-member': ['add', 'Add Member', <AddMember />, true],
     renew: ['renew', 'Renew membership', <RenewMember id={id} />, true],
     edit: ['edit', 'Edit member', <EditMember id={id} />, true],
-    shifts: ['shifts', null, <Shifts />, true], plans: ['plans', null, <Plans />, true], payments: ['payments', 'Payment History', <Payments />, true],
+    shifts: ['shifts', null, <Shifts />, true], plans: ['plans', null, <Plans />, true], payments: ['payments', 'Payment History', <Payments />, true], payment: ['payments', 'Payment details', <PaymentDetail id={id} />, true],
     password: ['password', null, <Password />, true], settings: ['settings', null, <Settings />],
   };
   const pg = (Object.prototype.hasOwnProperty.call(PAGES, seg || '') && PAGES[seg || '']) || ['dashboard', 'Not found', <div className="c em"><Ic n="alert" /><p>Page not found.</p><a className="btn" href="#/">Go to dashboard</a></div>];
