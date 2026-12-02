@@ -26,6 +26,17 @@ export function Password() {
 }
 
 const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+/* big, clear "install this app" card at the top of Settings */
+function InstallCard({ done, ready, open, onInstall }) {
+  if (done) return null;   /* already installed: the card is not shown at all */
+  const steps = ios ? ['Open this page in Safari', 'Tap the Share button (square with an arrow)', 'Tap "Add to Home Screen", then "Add"'] : ['Tap the ⋮ menu of your browser', 'Tap "Install app" or "Add to Home screen"', 'Tap "Install"'];
+  return <div className="ins"><div className="ins-h"><span className="ins-i"><Ic n="dumbbell" /></span><div className="ins-t"><b>Install the app on your phone</b><small>Get an app icon on your home screen. No Play Store needed.</small></div></div>
+    <ul className="ins-f"><li><Ic n="check" />Opens full screen like a real app</li><li><Ic n="check" />Works offline, syncs when internet is back</li><li><Ic n="check" />Fast start and phone alerts</li></ul>
+    <button type="button" className="ins-b" onClick={onInstall} aria-expanded={open}><Ic n="download" />{ready ? 'Install app' : open ? 'Follow the steps below' : 'Install app'}</button>
+    {open && !ready && <div className="ins-s"><b>{ios ? 'On iPhone / iPad' : 'On your phone'}</b><ol>{steps.map(x => <li key={x}>{x}</li>)}</ol></div>}</div>;
+}
+/* installed = running as the app, or the phone told us it was installed (remembered). A fresh install prompt from the browser means it is NOT installed (e.g. it was uninstalled). */
+const isInstalled = s => { if (standalone()) { try { localStorage.setItem('df-inst', '1'); } catch {} return true; } if (s.installEvent) return false; let f = false; try { f = localStorage.getItem('df-inst') === '1'; } catch {} return !!(s.installed || f); };
 export function Settings() {
   const s = useS(), th = useTheme(), own = isOwner(), gs = s.settings, gym = gs.gym_name || 'DOON FITNESS';
   const [busy, setBusy] = useState(false), [hint, setHint] = useState(false), [np, setNp] = useState(perm()), [pref, setPref] = useState(prefOn());
@@ -52,8 +63,7 @@ export function Settings() {
   const doSync = async () => { setBusy(true); await syncNow(true); setBusy(false); toast(s.online ? 'Everything is up to date.' : 'You are offline. Changes will sync when internet is back.'); };
   return <>
     <div className="c sg"><div className="mk lgmk">{initial(gym)}</div><div className="mn"><b>{gym}</b><span className="mu">Signed in as {s.profile.full_name || s.profile.username} · {s.profile.role}</span></div></div>
-    <button type="button" className="c rr" style={{ width: '100%', marginBottom: 14 }} onClick={install}><span className="ico"><Ic n="download" /></span><span className="tx"><b>{standalone() || s.installed ? 'App installed ✓' : 'Download / Install app'}</b><small>{standalone() || s.installed ? 'Opens like a normal app, works offline' : 'Add to home screen · works offline · fast start'}</small></span></button>
-    {hint && <div className="c" style={{ marginBottom: 14 }}><b>{ios ? 'iPhone / iPad' : 'Install manually'}</b><p className="mu" style={{ marginTop: 6 }}>{ios ? 'Safari me Share button dabao → "Add to Home Screen".' : 'Browser menu (⋮) → "Install app" ya "Add to Home screen".'}</p></div>}
+    <InstallCard done={isInstalled(s)} ready={!!s.installEvent} open={hint} onInstall={install} />
     {own && <details className="c ac2"><summary><span className="ico"><Ic n="dumbbell" /></span><span className="tx"><b>Gym profile</b><small>Tap to edit name, phone, email, UPI, address</small></span><Ic n="chev-d" /></summary>
       <div className="bd"><div className="vd" style={{ margin: '0 0 16px' }}><div><span>Phone</span><b>{nz(gs.phone)}</b></div><div><span>Email</span><b>{nz(gs.email)}</b></div><div><span>UPI ID</span><b>{nz(gs.upi_id)}</b></div><div><span>Address</span><b>{nz(gs.address)}</b></div></div>
         <form className="sv" onSubmit={save} key={gs.updated_at}><div className="fg"><Field label="Gym name" name="gym_name" defaultValue={gs.gym_name || ''} /><Field label="Phone" name="phone" type="tel" defaultValue={gs.phone || ''} inputMode="tel" /><Field label="Email" name="email" type="email" defaultValue={gs.email || ''} /><Field label="UPI ID" name="upi" defaultValue={gs.upi_id || ''} /><Field label="Address" name="address" defaultValue={gs.address || ''} /></div><div className="fa"><button className="btn"><Ic n="check" />Save profile</button></div></form></div></details>}

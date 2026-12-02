@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
 import { Ic, A, Photo, Badge, Empty } from '../ui.jsx';
-import { useS } from '../lib/store.js';
-import { enrich } from '../lib/derive.js';
+import { useD } from '../lib/store.js';
+import { enrichAll } from '../lib/derive.js';
 import { inr, tm, fmtD, fmtDT, lefttxt, wa, msgExpiry, ymd } from '../lib/util.js';
 
 export default function Dashboard() {
-  const s = useS(); const gym = s.settings.gym_name || 'DOON FITNESS';
+  const s = useD(); const gym = s.settings.gym_name || 'DOON FITNESS';
   const D = useMemo(() => {
-    const ms = s.members.map(m => enrich(m, s)), now = new Date(), m0 = new Date(now.getFullYear(), now.getMonth(), 1), p0 = new Date(now.getFullYear(), now.getMonth() - 1, 1), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const ms = enrichAll(s), now = new Date(), m0 = new Date(now.getFullYear(), now.getMonth(), 1), p0 = new Date(now.getFullYear(), now.getMonth() - 1, 1), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const c = { t: ms.length, a: 0, d: 0, x: 0, j: 0 }; ms.forEach(m => { if (m.status === 'active') c.a++; else if (m.status === 'due') c.d++; else if (m.status === 'expired') c.x++; if (new Date(m.created_at) >= m0) c.j++; });
     const rv = { tot: 0, mon: 0, prev: 0, today: 0 };
     s.payments.forEach(p => { if (p.payment_status !== 'paid') return; const a = Number(p.amount), t = new Date(p.paid_at); rv.tot += a; if (t >= m0) rv.mon += a; else if (t >= p0) rv.prev += a; if (t >= t0) rv.today += a; });
@@ -16,7 +16,7 @@ export default function Dashboard() {
     const rm = [...ms].sort((a, b) => a.created_at < b.created_at ? 1 : -1).slice(0, 5);
     const rp = [...s.payments].sort((a, b) => a.paid_at < b.paid_at ? 1 : -1).slice(0, 6).map(p => ({ ...p, m: s.members.find(x => x.id === p.member_id) })).filter(p => p.m);
     return { c, rv, ss, at, rm, rp };
-  }, [s.members, s.payments, s.shifts, s.plans]);
+  }, [s.members, s.payments, s.shifts, s.plans]);  /* eslint-disable-line */
   const { c, rv, ss, at, rm, rp } = D, tot = Math.max(1, c.t), pa = +(c.a / tot * 100).toFixed(1), pd = +(c.d / tot * 100).toFixed(1), px = +(c.x / tot * 100).toFixed(1);
   const chg = rv.prev > 0 ? Math.round((rv.mon - rv.prev) / rv.prev * 100) : null;
   const hr = new Date().getHours(), hello = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening', first = (s.profile.full_name || s.profile.username || '').split(' ')[0];

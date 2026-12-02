@@ -1,14 +1,24 @@
-import { useMemo, useState, useDeferredValue } from 'react';
+import { useMemo, useState, useDeferredValue, memo } from 'react';
 import { Ic, A, Photo, Badge, Empty, go } from '../ui.jsx';
-import { useS } from '../lib/store.js';
-import { enrich } from '../lib/derive.js';
+import { useD } from '../lib/store.js';
+import { enrichAll } from '../lib/derive.js';
 import { Select } from '../controls.jsx';
 import { viewMember, viewPlans, viewPhoto } from '../components/Overlays.jsx';
 
+/* one list row; skips re-rendering unless this member's own data changes */
+const MemberCard = memo(function MemberCard({ m, p }) {
+  return <article className={`c mc ${m.status}`}><div className="top">
+    <Photo m={m} cls={m.status} onClick={e => { const i = e.currentTarget.querySelector('img'); i ? viewPhoto(i.src, m.client_name) : viewMember(m.id); }} />
+    <div className="mn"><b>{m.client_name}</b><span className="ln"><Ic n="sun" />{m.shift_name || 'No shift'}</span><span className="ln"><Ic n="tag" />{m.plan_name || 'No plan'}</span></div><Badge s={m.status} /></div>
+    <div className="ac3"><button type="button" className="btn o s" onClick={() => viewPlans(m.id)}><Ic n="clock" />Plans</button>
+      {p === 'due' ? <A className="btn g s" to={`/renew/${m.id}`}><Ic n="refresh" />Renew</A> : <A className="btn o s" to={`/edit/${m.id}`}><Ic n="edit" />Edit</A>}
+      <button type="button" className="btn s" onClick={() => viewMember(m.id)}><Ic n="user" />View</button></div></article>;
+});
+
 export default function Members({ p, q }) {
-  const s = useS(); const st = q.get('st') || '', [qs, setQs] = useState(''), [sh, setSh] = useState(q.get('sh') || ''), [lim, setLim] = useState(40);
+  const s = useD(); const st = q.get('st') || '', [qs, setQs] = useState(''), [sh, setSh] = useState(q.get('sh') || ''), [lim, setLim] = useState(40);
   const dq = useDeferredValue(qs.trim().toLowerCase());
-  const all = useMemo(() => s.members.map(m => enrich(m, s)), [s.members, s.payments, s.plans, s.shifts]);
+  const all = enrichAll(s);
   const cn = useMemo(() => { const o = {}; all.forEach(m => { o[m.status] = (o[m.status] || 0) + 1; }); return o; }, [all]);
   const stv = p === 'due' ? (['due', 'expired'].includes(st) ? st : '') : (['active', 'due', 'expired', 'inactive'].includes(st) ? st : '');
   const rows = useMemo(() => {
@@ -25,12 +35,7 @@ export default function Members({ p, q }) {
       <Select small label="Filter by shift" icon="sun" value={sh} onChange={setSh} options={[{ value: '', label: 'All shifts' }, { value: 'none', label: 'No shift' }, ...s.shifts.filter(x => x.status === 'active').map(x => ({ value: x.id, label: x.shift_name }))]} /></div>
     <div className="pl">{tabs.map(([k, l, n]) => <A key={k} to={`/${p}${k ? '?st=' + k : ''}`} className={stv === k ? 'on' : ''}>{l}<em>{n}</em></A>)}</div>
     <div className="cnt">{shown.length} {shown.length === 1 ? 'member' : 'members'}{rows.length > lim ? ' shown' : ''}</div>
-    {shown.length ? <div className="lst">{shown.map(m => <article key={m.id} className={`c mc ${m.status}`}><div className="top">
-      <Photo m={m} cls={m.status} onClick={e => { const i = e.currentTarget.querySelector('img'); i ? viewPhoto(i.src, m.client_name) : viewMember(m.id); }} />
-      <div className="mn"><b>{m.client_name}</b><span className="ln"><Ic n="sun" />{m.shift_name || 'No shift'}</span><span className="ln"><Ic n="tag" />{m.plan_name || 'No plan'}</span></div><Badge s={m.status} /></div>
-      <div className="ac3"><button type="button" className="btn o s" onClick={() => viewPlans(m.id)}><Ic n="clock" />Plans</button>
-        {p === 'due' ? <A className="btn g s" to={`/renew/${m.id}`}><Ic n="refresh" />Renew</A> : <A className="btn o s" to={`/edit/${m.id}`}><Ic n="edit" />Edit</A>}
-        <button type="button" className="btn s" onClick={() => viewMember(m.id)}><Ic n="user" />View</button></div></article>)}</div>
+    {shown.length ? <div className="lst">{shown.map(m => <MemberCard key={m.id} m={m} p={p} />)}</div>
       : (qs || stv || sh) ? <Empty kind="search" title="No members found" text="Try a different name, phone number or filter." />
       : p === 'due' ? <Empty kind="clear" title="Everyone is on track" text="No memberships are due or expired right now. They will appear here as soon as any are." />
       : <Empty kind="members" title="No members yet" text="Add your first member. Plans, payments and renewals are tracked here."><A className="btn" to="/add-member"><Ic n="plus" />Add member</A></Empty>}

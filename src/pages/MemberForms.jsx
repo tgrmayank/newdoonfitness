@@ -6,6 +6,8 @@ import { enrich } from '../lib/derive.js';
 import { today, addDays, renewStart, inr, fmtD, fmtDTY, lefttxt } from '../lib/util.js';
 import { viewPhoto } from '../components/Overlays.jsx';
 import { ActionBar } from '../components/ActionBar.jsx';
+import { showSuccess } from '../components/Success.jsx';
+const PML = { cash: 'Cash', online: 'Online', qr: 'UPI / QR' };
 
 function PhotoField({ member, file, setFile, rm, setRm }) {
   const prev = useMemo(() => (file ? URL.createObjectURL(file) : ''), [file]);
@@ -35,7 +37,7 @@ export function AddMember() {
       return to(1); }
     if (step === 1) { if (!pl) return toast('Please choose a plan.', 'err'); if (!start) return toast('Please choose the start date.', 'err'); return to(2); }
     setBusy(true);
-    try { await addMember({ name: d.name, phone: d.phone, alt: d.alt, idn: d.idn, planId: plan, shiftId: d.shift, start, pm, photo: file }); toast('Member added successfully.'); replace('/members'); }
+    try { await addMember({ name: d.name, phone: d.phone, alt: d.alt, idn: d.idn, planId: plan, shiftId: d.shift, start, pm, photo: file }); showSuccess({ title: 'Member Added!', name: d.name.trim(), amount: pl?.amount, rows: [['Plan', pl ? `${pl.plan_name} · ${pl.duration_days} days` : ''], ['Paid by', PML[pm] || pm], ['Valid till', ends]] }); replace('/members'); }
     catch (x) { toast(x.message, 'err'); setBusy(false); }
   };
   const ends = pl && start ? fmtD(addDays(start, pl.duration_days - 1)) : '';
@@ -69,7 +71,7 @@ export function RenewMember({ id }) {
   if (!raw) return <NotFound />; const m = enrich(raw, s), auto = !!s.settings.auto_renew_date, sd = renewStart(m.plan_expiry_date, today());
   const submit = async e => {
     e.preventDefault(); if (busy) return; if (!plan) return toast('Please choose a plan.', 'err'); setBusy(true);
-    try { const exp = await renewMember({ mid: id, planId: plan, fee, note: new FormData(e.target).get('note'), pm }); toast('Membership renewed. Active until ' + fmtD(exp) + '.'); back('/members'); }
+    try { const exp = await renewMember({ mid: id, planId: plan, fee, note: new FormData(e.target).get('note'), pm }); const rp = s.plans.find(p => p.id === plan); showSuccess({ title: 'Renewal Successful!', name: m.client_name, amount: rp?.amount, rows: [['Plan', rp ? `${rp.plan_name} · ${rp.duration_days} days` : ''], ['Paid by', PML[pm] || pm], ['Active until', fmtD(exp)]] }); back('/members'); }
     catch (x) { toast(x.message, 'err'); setBusy(false); }
   };
   return <><Head m={m} sub={<><span className="mu">{m.phone} · {m.shift_name || 'No shift'}</span><span className="mu">Expiry {fmtD(m.plan_expiry_date)}</span></>} />
