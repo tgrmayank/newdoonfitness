@@ -1,9 +1,9 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Ic, A, Photo, Badge, Empty, go } from '../ui.jsx';
 import { useOverlay, leaveTo, lockScroll } from '../lib/nav.js';
 import { ActionBar } from './ActionBar.jsx';
-import { useS, getS } from '../lib/store.js';
-import { enrich, details } from '../lib/derive.js';
+import { useD, getS } from '../lib/store.js';
+import { enrich, enrichAll, details } from '../lib/derive.js';
 import { wa, tel, msgExpiry, inr, fmtD, daysLeft, statusFor, today, diffDays } from '../lib/util.js';
 
 /* tiny event bus: viewMember(id), viewPlans(id), viewPhoto(member) */
@@ -26,7 +26,7 @@ export function Lightbox() {
 }
 
 export function MemberView() {
-  const o = useO(), s = useS(); const raw = o.member && s.members.find(m => m.id === o.member); const m = raw && enrich(raw, s);
+  const o = useO(), s = useD(); const raw = o.member && s.members.find(m => m.id === o.member); const m = raw && enrich(raw, s);
   const d = m && details(m); const close = () => setO({ member: null }); useOverlay(!!m, close);
   const lt = to => e => { e.preventDefault(); leaveTo(to); };
   const gym = s.settings.gym_name || 'DOON FITNESS';
@@ -49,7 +49,7 @@ export function MemberView() {
 }
 
 export function PlanHistory() {
-  const o = useO(), s = useS(); const m = o.plans && s.members.find(x => x.id === o.plans); const close = () => setO({ plans: null }); useOverlay(!!m, close);
+  const o = useO(), s = useD(); const m = o.plans && s.members.find(x => x.id === o.plans); const close = () => setO({ plans: null }); useOverlay(!!m, close);
   const rows = m ? s.history.filter(h => h.member_id === m.id).sort((a, b) => a.start_date < b.start_date ? 1 : a.start_date > b.start_date ? -1 : 0).map(h => {
     const pay = s.payments.find(p => p.id === h.payment_id), cur = h.status === 'active' && h.expiry_date >= today(), n = diffDays(h.expiry_date, today());
     return { ...h, cur, pay, left: cur ? (n === 0 ? 'Ends today' : n + ' days left') : (n < 0 ? `Ended ${-n} days ago` : 'Replaced by a newer plan') };
@@ -67,8 +67,9 @@ export function PlanHistory() {
 
 /* popup with expired members, once per login session (Settings > Expired members popup) */
 export function ExpiredPopup() {
-  const s = useS(); const [open, setOpen] = useState(false);
-  const rows = s.members.map(m => enrich(m, s)).filter(m => m.status === 'expired').sort((a, b) => a.plan_expiry_date < b.plan_expiry_date ? 1 : -1);
+  const s = useD(); const [open, setOpen] = useState(false);
+  const all = enrichAll(s);   /* shared + cached: this popup is always mounted, it must stay cheap */
+  const rows = useMemo(() => all.filter(m => m.status === 'expired').sort((a, b) => a.plan_expiry_date < b.plan_expiry_date ? 1 : -1), [all]);
   useEffect(() => { if (s.settings.expired_popup && rows.length && !sessionStorage.dfxp) { sessionStorage.dfxp = 1; setOpen(true); } }, [s.settings.expired_popup, rows.length > 0]);
   useEffect(() => (open ? lockScroll() : undefined), [open]);
   const close = () => setOpen(false); useOverlay(open, close);
